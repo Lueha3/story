@@ -63,7 +63,8 @@
     const data = await res.json();
     handle = data.instagram || '';
     avatar = data.avatar || '';
-    STORIES = data.stories.map((s) => decorate({ ...s, cat: s.category }));
+    // a story whose timer has run out is gone at once, even before the server list catches up
+    STORIES = data.stories.filter((s) => !s.hideAt || Date.parse(s.hideAt) > Date.now()).map((s) => decorate({ ...s, cat: s.category }));
     STORIES.forEach((s) => { byId[s.id] = s; });
   }
 
@@ -105,6 +106,19 @@
     });
     tabsList.innerHTML = html;
   }
+  // "오늘 자정 마감": which Korea-time midnight the timer points at
+  function endLabel(iso) {
+    const KSTMS = 9 * 3600 * 1000;
+    const t = Date.parse(iso);
+    if (!t || t <= Date.now()) return '';
+    const day = (ms) => Math.floor((ms + KSTMS) / 86400000);
+    const d = day(t - 1) - day(Date.now());
+    if (d <= 0) return '오늘 자정';
+    if (d === 1) return '내일 자정';
+    if (d === 2) return '모레 자정';
+    const k = new Date(t - 1 + KSTMS);
+    return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' 자정';
+  }
   // Stickers over a story picture: time sale at the top, sold out / expired as a stamp a little above the middle.
   function marksHTML(s) {
     let h = '';
@@ -114,9 +128,11 @@
         '<b>' + (sold ? '품절' : '기간만료') + '</b></div></div>';
     }
     if (s.timeSale) h += '<div class="mk-sale"><b>타임세일</b></div>';
+    const end = s.hideAt ? endLabel(s.hideAt) : '';
+    if (end) h += '<div class="mk-end' + (s.timeSale ? ' is-2nd' : '') + '"><b>' + end + ' 마감</b></div>';
     return h;
   }
-  const marksLabel = (s) => (s.timeSale ? ', 타임세일' : '') + (s.saleState === 'soldout' ? ', 품절' : s.saleState === 'expired' ? ', 기간만료' : '');
+  const marksLabel = (s) => (s.timeSale ? ', 타임세일' : '') + (s.hideAt && endLabel(s.hideAt) ? ', ' + endLabel(s.hideAt) + ' 마감' : '') + (s.saleState === 'soldout' ? ', 품절' : s.saleState === 'expired' ? ', 기간만료' : '');
 
   function tileHTML(s) {
     const label = CAT_LABEL[s.cat] + (s.itemName ? ', ' + s.itemName : '') + marksLabel(s) + ', 스토리 열기';

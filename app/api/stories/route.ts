@@ -1,4 +1,5 @@
 import { getStore } from "@/lib/store";
+import { hideDue } from "@/lib/stories";
 import { byNewest, toPublic } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export async function GET() {
   let avatar: string | null = null;
   try {
     const store = await getStore();
-    all = await store.listStories();
+    all = await hideDue(store, await store.listStories());
     avatar = await store.getSetting("avatar");
   } catch (err) {
     console.error("listStories failed", err);

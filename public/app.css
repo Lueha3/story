@@ -1405,3 +1405,36 @@ html {
   width: 15px;
   height: 15px;
 }
+
+/* timer label: the midnight a deal ends, under the top edge (below 타임세일 when both are on) */
+.mk-end {
+  position: absolute;
+  z-index: 3;
+  top: var(--mk-top, 5cqw);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  font-size: 5cqw;
+  line-height: 1.1;
+  padding: 1.5cqw 4cqw 1.3cqw;
+  border-radius: 99px;
+  background: #ffffff;
+  color: #d81f3c;
+  box-shadow: 0 0.6cqw 2.4cqw rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mk-end b {
+  font-family: 'GmarketSans', var(--font);
+  font-size: 5cqw;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.mk-end.is-2nd {
+  top: calc(var(--mk-top, 5cqw) + 10.4cqw);
+}
+.v-card .mk-end {
+  --mk-top: calc(env(safe-area-inset-top, 0px) + 66px);
+}

@@ -66,6 +66,19 @@
     $('admOrderLabel').textContent = newestFirst ? '최신순' : '올린 순서';
   }
 
+  // "오늘 자정 마감": which Korea-time midnight the timer points at
+  function endLabel(iso) {
+    const KSTMS = 9 * 3600 * 1000;
+    const t = Date.parse(iso);
+    if (!t || t <= Date.now()) return '';
+    const day = (ms) => Math.floor((ms + KSTMS) / 86400000);
+    const d = day(t - 1) - day(Date.now());
+    if (d <= 0) return '오늘 자정';
+    if (d === 1) return '내일 자정';
+    if (d === 2) return '모레 자정';
+    const k = new Date(t - 1 + KSTMS);
+    return (k.getUTCMonth() + 1) + '/' + k.getUTCDate() + ' 자정';
+  }
   // the same stickers the site draws, small, on the admin thumbnail
   function thumbMarks(s) {
     let h = '';
@@ -74,6 +87,8 @@
       h += '<div class="mk-over ' + (sold ? 'is-sold' : 'is-exp') + '"><div class="mk-stamp"><b>' + (sold ? '품절' : '기간만료') + '</b></div></div>';
     }
     if (s.timeSale) h += '<div class="mk-sale"><b>타임세일</b></div>';
+    const end = s.hideAt ? endLabel(s.hideAt) : '';
+    if (end) h += '<div class="mk-end' + (s.timeSale ? ' is-2nd' : '') + '"><b>' + end + ' 마감</b></div>';
     return h;
   }
 
@@ -138,6 +153,15 @@
       '<button type="button" class="mk-btn" data-mk="soldout" aria-pressed="' + (s.saleState === 'soldout') + '"><span>품절</span></button>' +
       '<button type="button" class="mk-btn" data-mk="expired" aria-pressed="' + (s.saleState === 'expired') + '"><span>기간만료</span></button>' +
       '</div>' +
+      '<h3>타이머</h3><div class="reg-timer"><select id="editTimer" data-timer aria-label="타이머: 이 시각에 자동으로 숨기기">' +
+      (function () {
+        const cur = s.hideAt ? endLabel(s.hideAt) : '';
+        const opts = [['', '타이머 없음'], ['0', '오늘 자정'], ['1', '내일 자정'], ['2', '모레 자정']];
+        let h = opts.map((o) => '<option value="' + o[0] + '"' + ((o[1] === cur) || (!cur && !o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+        if (cur && !opts.some((o) => o[1] === cur)) h += '<option value="keep" selected>' + cur + '</option>';
+        return h;
+      })() +
+      '</select><span class="reg-m">' + (s.hideAt && endLabel(s.hideAt) ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '정한 시각에 사이트에서 자동으로 숨겨져요') + '</span></div>' +
       '<h3>상품링크</h3><div class="reg-l"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
       '</div>' +
       '<div class="row edit-acts">' +
@@ -547,6 +571,22 @@
       say(err.message);
     }
   }
+  $('edit').addEventListener('change', async (e) => {
+    const pick = e.target.closest('select[data-timer]');
+    if (!pick || pick.value === 'keep') return;
+    const s = stories.find((x) => x.id === editId);
+    if (!s) return;
+    try {
+      await update(s, { timer: pick.value === '' ? null : Number(pick.value) });
+      render();
+      say(s.hideAt ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '타이머를 껐어요');
+      const again = $('editTimer');
+      if (again) again.focus({ preventScroll: true });
+    } catch (err) {
+      say(err.message);
+      render();
+    }
+  });
   $('edit').addEventListener('paste', (e) => {
     const input = e.target.closest('input[data-link]');
     if (input) setTimeout(() => saveRowLink(input), 0);

@@ -190,6 +190,26 @@ export function cleanUrl(raw: unknown): string | null {
   }
 }
 
+const KST = 9 * 3600 * 1000;
+/** The Korea-time midnight that ends today (days = 0), tomorrow (1) or the day after (2). */
+export function kstMidnight(days: number, now = Date.now()): string {
+  const k = new Date(now + KST);
+  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + 1 + days) - KST).toISOString();
+}
+
+/** Hides every story whose timer has run out, and returns the list as it now stands. */
+export async function hideDue(store: Store, all: Story[]): Promise<Story[]> {
+  const now = Date.now();
+  const out: Story[] = [];
+  for (const s of all) {
+    if (s.hideAt && Date.parse(s.hideAt) <= now) {
+      const patch = { hidden: true, hideAt: null, pinnedAt: null };
+      out.push((await store.updateStory(s.id, patch)) ?? { ...s, ...patch });
+    } else out.push(s);
+  }
+  return out;
+}
+
 /** Only Musinsa curator links earn the owner a share, so they are the only product links taken. */
 export function isCuratorLink(url: string): boolean {
   try {

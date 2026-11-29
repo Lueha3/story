@@ -1,5 +1,5 @@
 import { isOwner, unauthorized } from "@/lib/auth";
-import { CURATOR_ONLY, cleanUrl, isCuratorLink } from "@/lib/stories";
+import { CURATOR_ONLY, cleanUrl, isCuratorLink, kstMidnight } from "@/lib/stories";
 import { unifyTerms } from "@/lib/terms";
 import { getStore } from "@/lib/store";
 import { isCategory, type Story } from "@/lib/types";
@@ -42,9 +42,17 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if (v !== null && v !== "soldout" && v !== "expired") return Response.json({ error: "없는 표시예요." }, { status: 400 });
     patch.saleState = v;
   }
+  if ("timer" in body) {
+    // 0 = tonight's midnight, 1 = tomorrow's, 2 = the day after's; null clears the timer
+    const t = body.timer;
+    if (t !== null && t !== 0 && t !== 1 && t !== 2) return Response.json({ error: "없는 시간이에요." }, { status: 400 });
+    patch.hideAt = t === null ? null : kstMidnight(t);
+  }
   if ("pinned" in body) patch.pinnedAt = body.pinned ? new Date().toISOString() : null;
   // a deal that is over, or a hidden story, does not stay up front
   if (patch.saleState || patch.hidden) patch.pinnedAt = null;
+  // hiding by hand ends the timer; showing a story again starts it without one
+  if ("hidden" in body) patch.hideAt = null;
   if ("itemName" in body && typeof body.itemName === "string") patch.itemName = unifyTerms(body.itemName).slice(0, 80);
 
   const store = await getStore();

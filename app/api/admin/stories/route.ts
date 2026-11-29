@@ -1,5 +1,6 @@
 import { isOwner, unauthorized } from "@/lib/auth";
 import { getStore } from "@/lib/store";
+import { hideDue } from "@/lib/stories";
 import { unifyTerms } from "@/lib/terms";
 import { byNewest, orderTime, shownCategory } from "@/lib/types";
 
@@ -10,7 +11,8 @@ export async function GET(req: Request) {
   if (!isOwner(req)) return unauthorized(req);
   let all;
   try {
-    all = await (await getStore()).listStories();
+    const store = await getStore();
+    all = await hideDue(store, await store.listStories());
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "목록을 불러오지 못했어요." }, { status: 503 });
   }

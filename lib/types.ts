@@ -51,6 +51,8 @@ export interface Story {
   saleState?: SaleState;
   /** Set when the owner marks the story as 대표: it leads its category on the 전체 view, earliest mark first. */
   pinnedAt?: string | null;
+  /** Timer: the moment (a Korea-time midnight) the story hides itself from the site. */
+  hideAt?: string | null;
 }
 
 export interface QueuedLink {
@@ -73,6 +75,7 @@ export interface PublicStory {
   timeSale: boolean;
   saleState: SaleState;
   pinnedAt: string | null;
+  hideAt: string | null;
 }
 
 /** The category to show: the saved one, unless the owner never confirmed it and the name says otherwise. */
@@ -94,6 +97,7 @@ export function toPublic(s: Story): PublicStory {
     timeSale: Boolean(s.timeSale),
     saleState: s.saleState ?? null,
     pinnedAt: s.pinnedAt ?? null,
+    hideAt: s.hideAt ?? null,
   };
 }
 
