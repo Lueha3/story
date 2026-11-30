@@ -489,6 +489,7 @@
       renderBulk(msg);
       $('bulkList').querySelectorAll('input[data-inc]').forEach((b) => { b.disabled = true; });
       $('bulkApply').hidden = true;
+      $('bulkUndo').querySelector('span').textContent = '방금 넣은 ' + pairs.length + '개 취소';
       $('bulkUndo').hidden = false;
       await reload();
     } catch (err) {
@@ -507,7 +508,7 @@
           body: JSON.stringify({ link: null }),
         });
       }
-      renderBulk(lastOrdered.length + '개 링크를 되돌렸어요.');
+      renderBulk('방금 넣은 링크 ' + lastOrdered.length + '개를 취소했어요. 그 사진들은 다시 링크가 없는 상태예요.');
       bulkPairs = [];
       $('bulkList').hidden = true;
       $('bulkApply').hidden = true;
