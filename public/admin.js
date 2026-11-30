@@ -163,6 +163,7 @@
       })() +
       '</select><span class="reg-m">' + (s.hideAt && endLabel(s.hideAt) ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '정한 시각에 사이트에서 자동으로 숨겨져요') + '</span></div>' +
       '<h3>상품링크</h3><div class="reg-l"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
+      '<a class="pill solid go-link" data-go href="' + esc(s.link || '#') + '" target="_blank" rel="noopener"' + (s.link ? '' : ' hidden') + '><span>이동</span></a>' +
       '</div>' +
       '<div class="row edit-acts">' +
       '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
@@ -561,6 +562,8 @@
       await update(s, { link: v || null });
       input.value = s.link || '';
       say(s.link ? '링크를 저장했어요' : '링크를 지웠어요');
+      const go = row.querySelector('a[data-go]');
+      if (go) { go.href = s.link || '#'; go.hidden = !s.link; }
       // the picture grid behind shows the change; the form being typed in is left alone
       const tile = $('list').querySelector('.a-tile[data-id="' + s.id + '"]');
       if (tile) tile.outerHTML = tileHTML(s);
