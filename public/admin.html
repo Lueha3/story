@@ -241,6 +241,8 @@ body.admin .app { max-width: 1320px; }
 .bad-link { color: #d0354f; font-weight: 700; }
 .reg-timer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .reg-timer select { height: 44px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 22px; background: var(--bg); color: var(--fg); font: inherit; font-size: 15px; font-weight: 700; }
+.sel-since { display: flex; align-items: center; gap: 6px; height: 44px; font-size: 13px; color: var(--fg-3); }
+.sel-since input { height: 34px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
 </style>
 </head>
 <body class="admin">
@@ -369,6 +371,8 @@ body.admin .app { max-width: 1320px; }
             <button type="button" class="pill" id="selToggle"><span>선택</span></button>
             <div class="selbar-on" id="selTools" hidden>
               <button type="button" class="pill" id="selAll"><span>전체 선택</span></button>
+              <label class="sel-since"><input type="datetime-local" id="selSince" aria-label="이 시각 이후에 올린 것"><span>이후 올린 것</span></label>
+              <button type="button" class="pill" id="selSinceGo"><span>모두 선택</span></button>
               <button type="button" class="pill danger" id="selDelete" disabled><span>선택 삭제</span></button>
             </div>
           </div>
@@ -408,6 +412,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796082474"></script>
+<script src="/admin.js?v=1796082978"></script>
 </body>
 </html>

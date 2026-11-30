@@ -258,6 +258,22 @@
     armedBulk = false;
     render();
   });
+  // pick everything uploaded after a moment (for undoing a whole batch); starts at 8 this morning
+  (function () {
+    const d = new Date();
+    const p = (n) => (n < 10 ? '0' + n : '' + n);
+    $('selSince').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00';
+  })();
+  $('selSinceGo').addEventListener('click', () => {
+    const t = Date.parse($('selSince').value);
+    if (!t) { say('시각을 먼저 골라주세요'); return; }
+    const hit = visible().filter((s) => Date.parse(s.createdAt) >= t);
+    sel.clear();
+    hit.forEach((s) => sel.add(s.id));
+    armedBulk = false;
+    render();
+    say(hit.length ? hit.length + '개를 선택했어요. 맞는지 확인하고 선택 삭제를 누르세요' : '그 시각 이후에 올린 것이 없어요');
+  });
   $('selAll').addEventListener('click', () => {
     const ids = visible().map((s) => s.id);
     if (sel.size === ids.length) sel.clear();
