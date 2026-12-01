@@ -103,6 +103,7 @@
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
     drawCats();
     drawSelBar();
+    if (typeof drawLinkCount === 'function') drawLinkCount();
     const rows = visible();
     $('list').classList.toggle('is-selecting', selecting);
     if (!rows.length) {
@@ -563,6 +564,21 @@
     $('bulkAi').disabled = false;
   }
   $('bulkAi').addEventListener('click', aiMatch);
+
+  // how many links are in the box, counted as you paste, next to how many photos still need one
+  function drawLinkCount() {
+    const links = readLinks($('bulkText').value);
+    if (!links.length) { $('bulkCount').textContent = ''; return; }
+    const need = stories.filter((s) => !s.hidden && !s.link).length;
+    const bad = links.filter((l) => !isCurator(l.url)).length;
+    let h = '링크 ' + links.length + '개 · 링크 없는 사진 ' + need + '장';
+    if (links.length > need) h += ' <span class="off">(링크가 ' + (links.length - need) + '개 더 많아요)</span>';
+    else if (links.length < need) h += ' <span class="off">(사진이 ' + (need - links.length) + '장 더 많아요)</span>';
+    else h += ' (딱 맞아요)';
+    if (bad) h += ' <span class="off">· 큐레이터 링크가 아닌 것 ' + bad + '개</span>';
+    $('bulkCount').innerHTML = h;
+  }
+  $('bulkText').addEventListener('input', drawLinkCount);
 
   // In order, saved at once: the 1st link goes to the oldest photo still without a link, the 2nd to the
   // next, and so on (upload order, every tab and category). For links already lined up with the photos.
