@@ -219,6 +219,20 @@
     drawEdit();
     $('editBody').scrollTop = 0;
   }
+  // swipe sideways over the form to go to the next or previous story (up-down still scrolls)
+  let editSwipe = null;
+  $('editBody').addEventListener('touchstart', (e) => {
+    editSwipe = e.touches.length === 1 && !e.target.closest('input, select, textarea') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  $('editBody').addEventListener('touchend', (e) => {
+    if (!editSwipe) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - editSwipe.x;
+    const dy = t.clientY - editSwipe.y;
+    editSwipe = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepEdit(dx < 0 ? 1 : -1);
+  });
+  $('editBody').addEventListener('touchcancel', () => { editSwipe = null; });
   $('editPrev').addEventListener('click', () => stepEdit(-1));
   $('editNext').addEventListener('click', () => stepEdit(1));
   $('editClose').addEventListener('click', closeEdit);
