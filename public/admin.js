@@ -104,6 +104,7 @@
     drawCats();
     drawSelBar();
     const rows = visible();
+    $('list').classList.toggle('is-selecting', selecting);
     if (!rows.length) {
       $('list').innerHTML = '<p class="empty">' + (catFilter !== 'all' && byStatus().length ? (CATS.find((c) => c[0] === catFilter) || ['', ''])[1] + '에 해당하는 스토리가 없어요. 위에서 \'전체\'를 눌러 보세요.' : '여기에 해당하는 스토리가 없어요.') + '</p>';
       return;
@@ -232,6 +233,7 @@
     const t = e.target.closest('.a-tile');
     if (!t) return;
     const id = t.dataset.id;
+    if (listDragEnded) { listDragEnded = false; return; }
     if (!selecting) { openEdit(id, t); return; }
     if (sel.has(id)) sel.delete(id); else sel.add(id);
     armedBulk = false;
@@ -252,6 +254,83 @@
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
+  // In select mode, dragging across the pictures selects them in a run, like the Photos app: start the
+  // drag sideways, then move anywhere. Starting on an unselected picture selects what you pass over;
+  // starting on a selected one clears it. A straight up-down swipe still scrolls the page.
+  let listDrag = null;
+  let listDragEnded = false;
+  let listAuto = 0;
+  function listTileAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    const t = el && el.closest ? el.closest('.a-tile') : null;
+    return t && $('list').contains(t) ? t : null;
+  }
+  function listPaint(t) {
+    if (!t || listDrag.seen.has(t.dataset.id)) return;
+    const id = t.dataset.id;
+    listDrag.seen.add(id);
+    if (listDrag.adding) sel.add(id); else sel.delete(id);
+    t.classList.toggle('is-sel', listDrag.adding);
+    t.setAttribute('aria-pressed', String(listDrag.adding));
+    const chk = t.querySelector('.a-chk');
+    if (chk) chk.textContent = listDrag.adding ? '✓' : '';
+    armedBulk = false;
+    drawSelBar();
+  }
+  // near the top or bottom of the screen the page keeps scrolling so a long run fits in one drag
+  function listAutoScroll() {
+    if (!listDrag || !listDrag.active) return;
+    const edge = 90;
+    let dy = 0;
+    if (listDrag.y < edge) dy = -Math.ceil((edge - listDrag.y) / 4);
+    else if (listDrag.y > window.innerHeight - edge) dy = Math.ceil((listDrag.y - (window.innerHeight - edge)) / 4);
+    if (dy) {
+      window.scrollBy(0, dy);
+      listPaint(listTileAt(listDrag.x, listDrag.y));
+    }
+    listAuto = requestAnimationFrame(listAutoScroll);
+  }
+  function listDragStart(x, y) {
+    const t = selecting ? listTileAt(x, y) : null;
+    listDrag = t ? { x0: x, y0: y, x: x, y: y, first: t, active: false, adding: !sel.has(t.dataset.id), seen: new Set() } : null;
+  }
+  function listDragMove(x, y) {
+    if (!listDrag) return false;
+    listDrag.x = x;
+    listDrag.y = y;
+    if (!listDrag.active) {
+      const dx = Math.abs(x - listDrag.x0);
+      const dy = Math.abs(y - listDrag.y0);
+      if (dx < 10 && dy < 10) return false;
+      if (dy >= dx) { listDrag = null; return false; }
+      listDrag.active = true;
+      listPaint(listDrag.first);
+      listAuto = requestAnimationFrame(listAutoScroll);
+    }
+    listPaint(listTileAt(x, y));
+    return true;
+  }
+  function listDragEnd() {
+    if (listDrag && listDrag.active) listDragEnded = true;
+    cancelAnimationFrame(listAuto);
+    listDrag = null;
+    setTimeout(() => { listDragEnded = false; }, 350);
+  }
+  $('list').addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { listDrag = null; return; }
+    listDragStart(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  $('list').addEventListener('touchmove', (e) => {
+    if (!listDrag) return;
+    if (listDragMove(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault();
+  }, { passive: false });
+  $('list').addEventListener('touchend', listDragEnd);
+  $('list').addEventListener('touchcancel', listDragEnd);
+  // the same with a mouse on a computer
+  $('list').addEventListener('mousedown', (e) => { if (e.button === 0) listDragStart(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', (e) => { if (listDrag && listDragMove(e.clientX, e.clientY)) e.preventDefault(); });
+  window.addEventListener('mouseup', () => { if (listDrag) listDragEnd(); });
+
   $('selToggle').addEventListener('click', () => {
     selecting = !selecting;
     sel.clear();

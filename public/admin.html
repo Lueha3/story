@@ -243,6 +243,10 @@ body.admin .app { max-width: 1320px; }
 .reg-timer select { height: 44px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 22px; background: var(--bg); color: var(--fg); font: inherit; font-size: 15px; font-weight: 700; }
 .sel-since { display: flex; align-items: center; gap: 6px; height: 44px; font-size: 13px; color: var(--fg-3); }
 .sel-since input { height: 34px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
+.a-tile { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.a-tile img { -webkit-user-drag: none; }
+/* while selecting, a sideways drag belongs to the page script (run selection); up-down still scrolls */
+.list.is-selecting, .list.is-selecting .a-tile { touch-action: pan-y; }
 </style>
 </head>
 <body class="admin">
@@ -412,6 +416,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796082978"></script>
+<script src="/admin.js?v=1796083202"></script>
 </body>
 </html>
