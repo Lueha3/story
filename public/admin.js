@@ -265,15 +265,27 @@
     const t = el && el.closest ? el.closest('.a-tile') : null;
     return t && $('list').contains(t) ? t : null;
   }
+  // the drag covers every picture from where it began to where the finger is now, in reading order
   function listPaint(t) {
-    if (!t || listDrag.seen.has(t.dataset.id)) return;
-    const id = t.dataset.id;
-    listDrag.seen.add(id);
-    if (listDrag.adding) sel.add(id); else sel.delete(id);
-    t.classList.toggle('is-sel', listDrag.adding);
-    t.setAttribute('aria-pressed', String(listDrag.adding));
-    const chk = t.querySelector('.a-chk');
-    if (chk) chk.textContent = listDrag.adding ? '✓' : '';
+    if (!t || t === listDrag.last) return;
+    listDrag.last = t;
+    const tiles = Array.prototype.slice.call($('list').querySelectorAll('.a-tile'));
+    const a = tiles.indexOf(listDrag.first);
+    const b = tiles.indexOf(t);
+    if (a < 0 || b < 0) return;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    tiles.forEach((el, i) => {
+      const id = el.dataset.id;
+      const inRun = i >= lo && i <= hi;
+      const on = inRun ? listDrag.adding : listDrag.base.has(id);
+      if (on === sel.has(id)) return;
+      if (on) sel.add(id); else sel.delete(id);
+      el.classList.toggle('is-sel', on);
+      el.setAttribute('aria-pressed', String(on));
+      const chk = el.querySelector('.a-chk');
+      if (chk) chk.textContent = on ? '✓' : '';
+    });
     armedBulk = false;
     drawSelBar();
   }
@@ -292,7 +304,7 @@
   }
   function listDragStart(x, y) {
     const t = selecting ? listTileAt(x, y) : null;
-    listDrag = t ? { x0: x, y0: y, x: x, y: y, first: t, active: false, adding: !sel.has(t.dataset.id), seen: new Set() } : null;
+    listDrag = t ? { x0: x, y0: y, x: x, y: y, first: t, active: false, adding: !sel.has(t.dataset.id), base: new Set(sel), last: null } : null;
   }
   function listDragMove(x, y) {
     if (!listDrag) return false;
@@ -888,12 +900,17 @@
     const b = el && el.closest ? el.closest('.pk') : null;
     return b && grid.contains(b) ? Number(b.dataset.i) : null;
   }
+  // A drag covers every photo from where it began to where the finger is now, in reading order:
+  // each row is taken whole, left to right, wherever in the row the finger happens to be.
   function paint(i) {
-    if (i === null || drag.seen.has(i)) return;
-    drag.seen.add(i);
-    const n = order.indexOf(i);
-    if (drag.adding && n < 0) order.push(i);
-    if (!drag.adding && n >= 0) order.splice(n, 1);
+    if (i === null || i === drag.last) return;
+    drag.last = i;
+    const lo = Math.min(drag.first, i);
+    const hi = Math.max(drag.first, i);
+    const next = drag.adding ? drag.base.slice() : drag.base.filter((n) => n < lo || n > hi);
+    if (drag.adding) for (let n = lo; n <= hi; n += 1) if (next.indexOf(n) < 0) next.push(n);
+    order.length = 0;
+    next.forEach((n) => order.push(n));
     drawPicker();
   }
   // near the top or bottom edge the grid keeps scrolling so a long run can be selected in one drag
@@ -912,7 +929,7 @@
   }
   function dragStart(x, y) {
     const i = tileAt(x, y);
-    drag = i === null ? null : { x0: x, y0: y, x: x, y: y, first: i, active: false, adding: order.indexOf(i) < 0, seen: new Set() };
+    drag = i === null ? null : { x0: x, y0: y, x: x, y: y, first: i, active: false, adding: order.indexOf(i) < 0, base: order.slice(), last: null };
   }
   // returns true once the gesture has become a selection drag
   function dragMove(x, y) {
