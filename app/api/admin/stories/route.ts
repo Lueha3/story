@@ -19,5 +19,12 @@ export async function GET(req: Request) {
   // the time shown is the one the list is ordered by
   // and names use one spelling per term (older stories included)
   const stories = all.sort(byNewest).map((s) => ({ ...s, category: shownCategory(s), itemName: unifyTerms(s.itemName), takenAt: new Date(orderTime(s)).toISOString() }));
-  return Response.json({ stories });
+  let batch = null;
+  try {
+    const raw = await (await getStore()).getSetting("batch");
+    batch = raw ? JSON.parse(raw) : null;
+  } catch {
+    batch = null;
+  }
+  return Response.json({ stories, batch });
 }
