@@ -21,6 +21,19 @@
   const sel = new Set();
   let armedBulk = false;
 
+  // A picture that fails to load (a busy moment on the server) is asked for again a few times
+  // instead of staying a broken box.
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const n = Number(img.dataset.retry || 0);
+    const src = img.dataset.src0 || img.getAttribute('src') || '';
+    if (n >= 4 || src.indexOf('/api/image/') !== 0) return;
+    img.dataset.retry = String(n + 1);
+    img.dataset.src0 = src;
+    setTimeout(() => { if (img.isConnected) img.src = src + '?r=' + (n + 1); }, 800 * (n + 1) * (n + 1));
+  }, true);
+
   const toast = $('toast');
   let toastTimer = 0;
   function say(msg) {

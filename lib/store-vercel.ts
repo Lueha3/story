@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { del, get, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 import { blobConfigured, blobStoreId, blobToken } from "./env";
 import { dayBefore, type Stats } from "./stats";
 import type { Store } from "./store";
@@ -97,9 +97,38 @@ function blobAuth(): { token?: string; storeId?: string } {
 }
 
 /** Reads a picture saved in a private store, for /api/image. */
-export async function readPrivateImage(name: string) {
-  const r = await get("stories/" + name, { access: "private", ...blobAuth() });
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function readOnce(path: string) {
+  const r = await get(path, { access: "private", ...blobAuth() });
   return r && r.statusCode === 200 ? r : null;
+}
+
+/**
+ * Reads a story picture. A busy moment (many pictures asked for at once) is tried again before giving up.
+ * `exact` is false when the picture under that name is gone and the story's other saved picture is served.
+ */
+export async function readPrivateImage(name: string) {
+  let lastErr: unknown = null;
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      const r = await readOnce("stories/" + name);
+      if (r) return { ...r, exact: true };
+      break; // answered, and it is not there
+    } catch (err) {
+      lastErr = err;
+      await wait(250 * (i + 1));
+    }
+  }
+  if (lastErr) throw lastErr;
+  // Every picture of one story starts with the story's id: serve the one that is still there.
+  const id = name.split("-")[0];
+  const found = await list({ prefix: "stories/" + id + "-", limit: 5, ...blobAuth() });
+  for (const b of found.blobs) {
+    const r = await readOnce(b.pathname);
+    if (r) return { ...r, exact: false };
+  }
+  return null;
 }
 
 export function createVercelStore(databaseUrl: string): Store {
@@ -317,8 +346,15 @@ export function createVercelStore(databaseUrl: string): Store {
     },
     async deleteImage(url) {
       if (!blobConfigured()) return;
-      const target = url.startsWith("/api/image/") ? "stories/" + url.slice("/api/image/".length) : url;
-      await del(target, blobAuth());
+      if (!url.startsWith("/api/image/")) {
+        await del(url, blobAuth());
+        return;
+      }
+      // a story can have two saved pictures (as uploaded, and with the sticker painted out): remove both
+      const name = url.slice("/api/image/".length);
+      const found = await list({ prefix: "stories/" + name.split("-")[0] + "-", limit: 10, ...blobAuth() });
+      const all = Array.from(new Set(["stories/" + name, ...found.blobs.map((b) => b.pathname)]));
+      await del(all, blobAuth());
     },
   };
 }

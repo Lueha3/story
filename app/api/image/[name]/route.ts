@@ -20,10 +20,13 @@ export async function GET(_req: Request, ctx: { params: Promise<{ name: string }
     try {
       const r = await readPrivateImage(name);
       if (!r) return new Response("Not found", { status: 404 });
-      return new Response(r.stream, { headers: { "Content-Type": r.blob.contentType || TYPES[name.split(".").pop() as string], "Cache-Control": CACHE } });
+      return new Response(r.stream, {
+        headers: { "Content-Type": r.blob.contentType || TYPES[name.split(".").pop() as string], "Cache-Control": r.exact ? CACHE : "public, max-age=300" },
+      });
     } catch (err) {
+      // a passing failure must not be remembered as "no such picture": the page asks again
       console.error("readPrivateImage failed", err);
-      return new Response("Not found", { status: 404 });
+      return new Response("Try again", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
     }
   }
 

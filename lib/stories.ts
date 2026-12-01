@@ -292,9 +292,10 @@ export async function eraseSticker(image: Buffer, box: LinkBox): Promise<Buffer>
 async function swapForErased(store: Store, id: string, oldUrl: string, image: Buffer, box: LinkBox): Promise<string | undefined> {
   try {
     const clean = await eraseSticker(image, box);
-    const url = await store.putImage(id + "-c" + randomBytes(3).toString("hex") + ".jpg", clean, "image/jpeg");
-    await store.deleteImage(oldUrl).catch(() => undefined);
-    return url;
+    // The first picture is kept: the story row may still point at it for a moment (or for good, if the
+    // step that saves the new address fails), and a story must never be left without its picture.
+    void oldUrl;
+    return await store.putImage(id + "-c" + randomBytes(3).toString("hex") + ".jpg", clean, "image/jpeg");
   } catch (err) {
     console.error("eraseSticker failed for " + id, err);
     return undefined;
