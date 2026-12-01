@@ -251,6 +251,12 @@ body.admin .app { max-width: 1320px; }
 .link-count:empty { display: none; }
 .link-count .off { color: #d0354f; }
 .edit-b { touch-action: pan-y; overscroll-behavior: contain; }
+.link-w { position: relative; flex: 1; min-width: 0; display: flex; }
+.link-w input { width: 100%; padding-right: 44px !important; }
+.link-x { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; display: flex; align-items: center; justify-content: center; color: var(--fg-2); }
+.link-x svg { width: 18px; height: 18px; padding: 4px; box-sizing: content-box; border-radius: 50%; background: var(--line); }
+/* 16px keeps iPhone Safari from zooming the page in when the field is tapped */
+@media (max-width: 640px) { .edit .reg-l input { font-size: 16px !important; } }
 </style>
 </head>
 <body class="admin">
@@ -421,6 +427,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796093401"></script>
+<script src="/admin.js?v=1796093698"></script>
 </body>
 </html>

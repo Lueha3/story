@@ -164,7 +164,8 @@
         return h;
       })() +
       '</select><span class="reg-m">' + (s.hideAt && endLabel(s.hideAt) ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '정한 시각에 사이트에서 자동으로 숨겨져요') + '</span></div>' +
-      '<h3>상품링크</h3><div class="reg-l"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
+      '<h3>상품링크</h3><div class="reg-l"><div class="link-w"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
+      '<button type="button" class="link-x" data-clear aria-label="링크 지우기"' + (s.link ? '' : ' hidden') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button></div>' +
       '<a class="pill solid go-link" data-go href="' + esc(s.link || '#') + '" rel="noopener"' + (s.link ? '' : ' hidden') + '><span>이동</span></a>' +
       '</div>' +
       '<div class="row edit-acts">' +
@@ -713,6 +714,8 @@
       say(s.link ? '링크를 저장했어요' : '링크를 지웠어요');
       const go = row.querySelector('a[data-go]');
       if (go) { go.href = s.link || '#'; go.hidden = !s.link; }
+      const x = row.querySelector('[data-clear]');
+      if (x) x.hidden = !input.value;
       // the picture grid behind shows the change; the form being typed in is left alone
       const tile = $('list').querySelector('.a-tile[data-id="' + s.id + '"]');
       if (tile) tile.outerHTML = tileHTML(s);
@@ -738,6 +741,19 @@
       say(err.message);
       render();
     }
+  });
+  // the x inside the link field empties it and saves at once
+  $('edit').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-clear]');
+    if (!x) return;
+    const input = x.parentNode.querySelector('input[data-link]');
+    input.value = '';
+    x.hidden = true;
+    saveRowLink(input);
+  });
+  $('edit').addEventListener('input', (e) => {
+    const input = e.target.closest('input[data-link]');
+    if (input) input.parentNode.querySelector('[data-clear]').hidden = !input.value;
   });
   $('edit').addEventListener('paste', (e) => {
     const input = e.target.closest('input[data-link]');
