@@ -199,7 +199,7 @@
     }
     const diff = Math.max(0, Math.round((Date.now() - STORIES[0].t) / MIN));
     const ago = diff < 1 ? '방금 전' : (diff < 60 ? diff + '분 전' : (diff < 1440 ? Math.floor(diff / 60) + '시간 전' : Math.floor(diff / 1440) + '일 전'));
-    $('statusText').textContent = ago + ' 업데이트 · 지난 꿀템도 전부 볼 수 있어요';
+    $('statusText').textContent = ago + ' 업데이트 · 스토리 놓치셨나요? 여기 전부 모아뒀습니다!';
   }
 
   // On a computer the category bar scrolls sideways by dragging with the mouse (a phone already
