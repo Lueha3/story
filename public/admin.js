@@ -165,7 +165,7 @@
       })() +
       '</select><span class="reg-m">' + (s.hideAt && endLabel(s.hideAt) ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '정한 시각에 사이트에서 자동으로 숨겨져요') + '</span></div>' +
       '<h3>상품링크</h3><div class="reg-l"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
-      '<a class="pill solid go-link" data-go href="' + esc(s.link || '#') + '" target="_blank" rel="noopener"' + (s.link ? '' : ' hidden') + '><span>이동</span></a>' +
+      '<a class="pill solid go-link" data-go href="' + esc(s.link || '#') + '" rel="noopener"' + (s.link ? '' : ' hidden') + '><span>이동</span></a>' +
       '</div>' +
       '<div class="row edit-acts">' +
       '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
@@ -233,6 +233,13 @@
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepEdit(dx < 0 ? 1 : -1);
   });
   $('editBody').addEventListener('touchcancel', () => { editSwipe = null; });
+  // The product link opens in this same tab, so coming back lands on this story again instead of an
+  // empty new tab. The story is remembered in case the browser has to load the page afresh.
+  $('edit').addEventListener('click', (e) => {
+    if (!e.target.closest('a[data-go]') || !editId) return;
+    try { sessionStorage.setItem('honey-edit', editId); } catch (err) { /* storage blocked */ }
+  });
+  window.addEventListener('pageshow', (e) => { if (!e.persisted) return; try { sessionStorage.removeItem('honey-edit'); } catch (e) { /* storage blocked */ } });
   $('editPrev').addEventListener('click', () => stepEdit(-1));
   $('editNext').addEventListener('click', () => stepEdit(1));
   $('editClose').addEventListener('click', closeEdit);
@@ -417,6 +424,10 @@
     $('locateRow').hidden = !todo;
     $('locate').querySelector('span').textContent = '지난 스토리 버튼 위치 찾기 (' + todo + '개)';
     render();
+    // back from a product link that replaced this page: open the same story again
+    let back = null;
+    try { back = sessionStorage.getItem('honey-edit'); sessionStorage.removeItem('honey-edit'); } catch (e) { /* storage blocked */ }
+    if (back && $('edit').hidden && stories.some((s) => s.id === back)) openEdit(back, null);
   }
 
   async function checkHealth() {
