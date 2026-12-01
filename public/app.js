@@ -487,7 +487,11 @@
   $('vPrev').addEventListener('click', (e) => { if (e.detail === 0) step(-1); });
   $('vNext').addEventListener('click', (e) => { if (e.detail === 0) step(1); });
   vClose.addEventListener('click', closeViewer);
-  vCta.addEventListener('click', () => { track('click', seq[pos] && seq[pos].id); paused = true; setTimeout(() => { paused = false; }, 1500); });
+  // The product link opens in this same tab (no empty new tab is left behind). If the browser has to
+  // load this page afresh on the way back, the story that was open is shown again.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { try { sessionStorage.removeItem('honey-view'); } catch (err) { /* storage blocked */ } } });
+  vCta.addEventListener('click', () => { try { if (seq[pos]) sessionStorage.setItem('honey-view', seq[pos].id); } catch (err) { /* storage blocked */ }
+    track('click', seq[pos] && seq[pos].id); paused = true; setTimeout(() => { paused = false; }, 1500); });
   document.addEventListener('keydown', (e) => {
     if (viewer.hidden) return;
     if (e.key === 'Escape') closeViewer();
@@ -498,7 +502,9 @@
   // ---- start, then refresh quietly every minute ----
   function openFromHash() {
     const m = location.hash.match(/^#s-([a-z0-9]+)$/);
-    const s = m && byId[m[1]];
+    let back = null;
+    try { back = sessionStorage.getItem('honey-view'); sessionStorage.removeItem('honey-view'); } catch (e) { /* storage blocked */ }
+    const s = (m && byId[m[1]]) || (back && byId[back]);
     if (!s) return;
     const list = listOf(s.cat);
     openViewer(list, list.indexOf(s), null);
