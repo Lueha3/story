@@ -1438,3 +1438,11 @@ html {
 .v-card .mk-end {
   --mk-top: calc(env(safe-area-inset-top, 0px) + 66px);
 }
+
+/* on a touch screen nothing draws a focus box: it only shows up after the page moves focus itself */
+@media (hover: none) and (pointer: coarse) {
+  :focus,
+  :focus-visible {
+    outline: none;
+  }
+}
