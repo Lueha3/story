@@ -13,6 +13,8 @@
   let stories = [];
   // the photos last uploaded together, slot by slot in picked order (see /api/admin/batch)
   let batch = null;
+  // set while photos are being sent: { at, total }
+  let uploading = null;
   // the list opens on every story; the other tabs narrow it down
   let filter = 'all';
   // category and order for the list; upload order (oldest first) is the default, as link pairing needs it
@@ -640,6 +642,7 @@
 
   // by the AI: it reads each story picture and the line above each link
   async function aiMatch() {
+    if (uploading) { renderBulk('사진을 아직 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라간 뒤에 눌러주세요.'); return; }
     const links = readLinks($('bulkText').value);
     if (!checkPasted(links)) return;
     if (!links.length) { renderBulk('글에서 링크를 찾지 못했어요.'); return; }
@@ -689,13 +692,15 @@
     const links = readLinks($('bulkText').value);
     if (!links.length) { $('bulkCount').textContent = ''; return; }
     const t = orderTargets();
-    const need = t.list.length;
+    // while photos are still going up, the count to compare with is how many were picked
+    const need = uploading ? uploading.total : t.list.length;
     const bad = links.filter((l) => !isCurator(l.url)).length;
-    let h = '링크 ' + links.length + '개 · ' + (t.mode === 'batch' ? '방금 올린 사진 ' : '링크 없는 사진 ') + need + '장';
+    let h = '링크 ' + links.length + '개 · ' + (uploading ? '올리는 사진 ' : t.mode === 'batch' ? '방금 올린 사진 ' : '링크 없는 사진 ') + need + '장';
     if (links.length > need) h += ' <span class="off">(링크가 ' + (links.length - need) + '개 더 많아요)</span>';
     else if (links.length < need) h += ' <span class="off">(사진이 ' + (need - links.length) + '장 더 많아요)</span>';
     else h += ' (딱 맞아요)';
     if (bad) h += ' <span class="off">· 큐레이터 링크가 아닌 것 ' + bad + '개</span>';
+    if (uploading) h += '<br>사진을 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라가면 \'순서대로 올리기\'를 누르세요.';
     $('bulkCount').innerHTML = h;
   }
   $('bulkText').addEventListener('input', () => { armedOrder = ''; drawLinkCount(); });
@@ -712,6 +717,7 @@
     });
   }
   $('bulkOrder').addEventListener('click', async () => {
+    if (uploading) { renderBulk('사진을 아직 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라간 뒤에 눌러주세요.'); return; }
     const text = $('bulkText').value;
     const links = readLinks(text);
     if (!checkPasted(links)) return;
@@ -1168,6 +1174,8 @@
     // one by one, in number order: the server keeps the order it receives them in
     for (let i = 0; i < files.length; i += 1) {
       slots[i] = null;
+      uploading = { at: i + 1, total: files.length };
+      drawLinkCount();
       $('uploadMsg').textContent = (i + 1) + ' / ' + files.length + ' 올리는 중이에요. 자동 분류까지 몇 초씩 걸려요.';
       const label = (i + 1) + '번';
       const fd = new FormData();
@@ -1191,6 +1199,7 @@
       }
       await saveBatch();
     }
+    uploading = null;
     const failed = files.length - made - dup;
     $('uploadMsg').textContent = files.length + '장 중 ' + made + '장 저장' + (dup ? ' · 이미 있던 사진 ' + dup + '장' : '') + (failed ? ' · 실패 ' + failed + '장' : '') +
       '\n이제 아래에 링크 ' + files.length + '개를 같은 순서로 붙여넣으면 번호대로 들어가요.' + (failed ? '\n실패한 번호의 링크는 건너뛰어요.' : '') + '\n\n' + lines.join('\n');
