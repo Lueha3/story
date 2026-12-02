@@ -436,7 +436,8 @@
     if (e.target.closest('.order-pill')) {
       oldestFirst = !oldestFirst;
       renderFeed();
-      const b = feed.querySelector('.order-pill');
+      // keep the place for keyboard users only: after a tap the phone would draw a focus box around it
+      const b = e.detail === 0 ? feed.querySelector('.order-pill') : null;
       if (b) b.focus({ preventScroll: true });
     }
   });
