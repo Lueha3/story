@@ -199,7 +199,7 @@
     }
     const diff = Math.max(0, Math.round((Date.now() - STORIES[0].t) / MIN));
     const ago = diff < 1 ? '방금 전' : (diff < 60 ? diff + '분 전' : (diff < 1440 ? Math.floor(diff / 60) + '시간 전' : Math.floor(diff / 1440) + '일 전'));
-    $('statusText').textContent = '여기있는 건 마음에 드시면 그냥 사시면 됩니다.';
+    $('statusText').textContent = '여기 있는 건 마음에 드시면 그냥 사시면 됩니다.';
   }
 
   // On a computer the category bar scrolls sideways by dragging with the mouse (a phone already
