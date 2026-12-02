@@ -660,65 +660,15 @@
     $('bulkMsg').textContent = msg;
     $('bulkList').innerHTML = bulkPairs.map((p, i) => {
       const st = p.story;
-      const name = p.link.hint || '설명 없는 링크';
-      return '<li class="' + (st ? (p.sure ? '' : 'unsure') : 'none') + '" data-i="' + i + '">' +
-        '<label class="bc"><input type="checkbox" data-inc' + (p.include ? ' checked' : '') + (st ? '' : ' disabled') + ' aria-label="' + esc(name) + ' 넣기"></label>' +
+      const code = (p.link.url.split('/').pop() || '').slice(0, 12);
+      return '<li class="' + (st ? '' : 'none') + '">' +
+        '<span class="bn">' + (i + 1) + '</span>' +
         (st ? '<img src="' + esc(st.imageUrl) + '" alt="" loading="lazy">' : '<span class="noimg">없음</span>') +
-        '<span class="bt"><b>' + esc(name) + (st && !p.sure ? ' <em class="flag">확인 필요</em>' : '') + '</b>' +
-        '<span class="to">' + (st ? '→ ' + esc(st.itemName || '이름 없는 사진') + (st.link ? ' · 지금 링크를 바꿔요' : '') : '맞는 사진이 없어요') + '</span></span></li>';
+        '<span class="bt"><b>' + (st ? esc(st.itemName || '이름 없는 사진') : esc(p.why || '넣지 않았어요')) + '</b>' +
+        '<span class="to">' + (i + 1) + '번 링크 · ' + esc(p.link.hint ? p.link.hint.slice(0, 40) : code) + '</span></span></li>';
     }).join('');
     $('bulkList').hidden = !bulkPairs.length;
-    drawApply();
   }
-  function drawApply() {
-    const n = bulkPairs.filter((p) => p.include && p.story).length;
-    $('bulkApply').hidden = !bulkPairs.length;
-    $('bulkApply').disabled = !n;
-    $('bulkApply').querySelector('span').textContent = n + '개 링크 넣기';
-  }
-  $('bulkList').addEventListener('change', (e) => {
-    const box = e.target.closest('input[data-inc]');
-    if (!box) return;
-    bulkPairs[Number(box.closest('li').dataset.i)].include = box.checked;
-    drawApply();
-  });
-
-
-
-  // by the AI: it reads each story picture and the line above each link
-  async function aiMatch() {
-    if (uploading) { renderBulk('사진을 아직 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라간 뒤에 눌러주세요.'); return; }
-    const links = readLinks($('bulkText').value);
-    if (!checkPasted(links)) return;
-    if (!links.length) { renderBulk('글에서 링크를 찾지 못했어요.'); return; }
-    // candidates: every shown story still without a link, whatever tab or category is open
-    const targets = stories.filter((s) => !s.hidden && !s.link);
-    if (!targets.length) { renderBulk('링크가 없는 사진이 없어요. 모든 사진에 이미 링크가 있어요.'); return; }
-    $('bulkAi').disabled = true;
-    bulkPairs = [];
-    renderBulk('AI가 링크 ' + links.length + '개를 링크 없는 사진 ' + targets.length + '장과 비교하는 중이에요. 1~2분 걸릴 수 있어요.');
-    try {
-      const d = await api('/api/admin/match', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ links: links, storyIds: targets.map((s) => s.id) }),
-      });
-      const byId = {};
-      targets.forEach((s) => { byId[s.id] = s; });
-      bulkPairs = d.matches.map((m) => {
-        const story = m.storyId ? byId[m.storyId] || null : null;
-        return { story: story, link: links[m.link], include: Boolean(story) && m.sure, sure: Boolean(story) && m.sure, why: m.why };
-      });
-      const sure = bulkPairs.filter((p) => p.sure).length;
-      const unsure = bulkPairs.filter((p) => p.story && !p.sure).length;
-      const none = bulkPairs.filter((p) => !p.story).length;
-      renderBulk('찾았어요. 맞는 짝 ' + sure + '개' + (unsure ? ', 확인 필요 ' + unsure + '개(맞으면 체크)' : '') + (none ? ', 사진 없음 ' + none + '개' : '') + '. 확인하고 넣기를 누르세요.');
-    } catch (err) {
-      renderBulk(err.message);
-    }
-    $('bulkAi').disabled = false;
-  }
-  $('bulkAi').addEventListener('click', aiMatch);
 
   // Where links pasted "in order" go. After an upload: the photos of that upload, slot by slot (a slot is
   // null when that photo failed). Otherwise: every shown photo still without a link, oldest first.
@@ -807,8 +757,6 @@
       if (links.length > t.list.length) msg += ' 뒤쪽 링크 ' + (links.length - t.list.length) + '개는 넣을 사진이 없어서 넣지 않았어요.';
       if (links.length < t.list.length) msg += ' 뒤쪽 사진 ' + (t.list.length - links.length) + '장은 링크가 없어요.';
       renderBulk(msg);
-      $('bulkList').querySelectorAll('input[data-inc]').forEach((b) => { b.disabled = true; });
-      $('bulkApply').hidden = true;
       $('bulkUndo').querySelector('span').textContent = '방금 넣은 ' + pairs.length + '개 취소';
       $('bulkUndo').hidden = false;
       await reload();
@@ -827,7 +775,6 @@
       renderBulk('방금 넣은 링크 ' + lastOrdered.length + '개를 취소했어요. 그 사진들은 넣기 전 상태로 돌아갔어요.');
       bulkPairs = [];
       $('bulkList').hidden = true;
-      $('bulkApply').hidden = true;
       lastOrdered = [];
       $('bulkUndo').hidden = true;
       await reload();
@@ -835,25 +782,6 @@
       say(err.message);
     }
     $('bulkUndo').disabled = false;
-  });
-  $('bulkApply').addEventListener('click', async () => {
-    if (!bulkPairs.length) return;
-    $('bulkApply').disabled = true;
-    try {
-      const d = await api('/api/admin/stories/links', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pairs: bulkPairs.filter((p) => p.include && p.story).map((p) => ({ id: p.story.id, link: p.link.url })) }),
-      });
-      $('bulkMsg').textContent = d.saved + '개 스토리에 링크를 넣었어요.';
-      $('bulkList').hidden = true;
-      $('bulkApply').hidden = true;
-        bulkPairs = [];
-      await reload();
-    } catch (err) {
-      $('bulkMsg').textContent = err.message;
-    }
-    $('bulkApply').disabled = false;
   });
 
   function update(s, patch) {

@@ -369,18 +369,16 @@ body.admin .app { max-width: 1320px; }
           </div>
           <div class="step">
           <h3><i>2</i>상품링크 넣기</h3>
-          <p class="hint">링크를 붙여넣으세요. 여러개 붙여넣어도 상관 없습니다. 링크가 뒤죽박죽 되어있어도 ai가 사진이랑 싱크를 맞춰드리나, 그래도 최대한 사진 올린 순서대로 링크를 리스트 해두는 걸 권장합니다.</p>
+          <p class="hint">링크를 사진 올린 순서대로 붙여넣으세요. 설명글이 섞여 있어도 링크만 골라서 넣어요.</p>
           <label class="bulk-l" for="bulkText">링크 글</label>
           <textarea id="bulkText" rows="6" placeholder="https://..."></textarea>
           <p class="link-count" id="bulkCount" aria-live="polite"></p>
           <div class="row">
-            <button type="button" class="pill solid" id="bulkAi"><span>AI로 짝 찾기</span></button>
-            <button type="button" class="pill" id="bulkOrder"><span>순서대로 올리기</span></button>
+            <button type="button" class="pill solid" id="bulkOrder"><span>순서대로 올리기</span></button>
             <button type="button" class="pill" id="bulkUndo" hidden><span>방금 넣은 링크 취소</span></button>
           </div>
           <p class="msg" id="bulkMsg"></p>
           <ol class="bulk" id="bulkList" hidden></ol>
-          <div class="row"><button type="button" class="pill solid" id="bulkApply" hidden><span>넣기</span></button></div>
           </div>
         </section>
         </div>
@@ -456,6 +454,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796189198"></script>
+<script src="/admin.js?v=1796210135"></script>
 </body>
 </html>
