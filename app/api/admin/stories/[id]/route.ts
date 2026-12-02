@@ -2,9 +2,9 @@ import { isOwner, unauthorized } from "@/lib/auth";
 import { CURATOR_ONLY, cleanUrl, isCuratorLink, kstMidnight } from "@/lib/stories";
 import { unifyTerms } from "@/lib/terms";
 import { getStore } from "@/lib/store";
-import { isCategory, type Story } from "@/lib/types";
+import { CATEGORY_LABEL, isCategory, shownCategory, type Story } from "@/lib/types";
 
-const MAX_PINNED = 12;
+const MAX_PINNED = 9;
 
 export const dynamic = "force-dynamic";
 
@@ -56,13 +56,16 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if ("itemName" in body && typeof body.itemName === "string") patch.itemName = unifyTerms(body.itemName).slice(0, 80);
 
   const store = await getStore();
-  // only so many stories can be 대표 at once
+  // each category shows 9 on the 전체 view, so each category can have 9 대표
   if (patch.pinnedAt) {
     const all = await store.listStories();
     const mine = all.find((s) => s.id === id);
     if (mine?.pinnedAt) delete patch.pinnedAt;
-    else if (all.filter((s) => s.pinnedAt).length >= MAX_PINNED) {
-      return Response.json({ error: `대표는 ${MAX_PINNED}개까지 지정할 수 있어요. 다른 대표를 먼저 빼주세요.` }, { status: 400 });
+    else if (mine) {
+      const cat = patch.category ?? shownCategory(mine);
+      if (all.filter((s) => s.pinnedAt && shownCategory(s) === cat).length >= MAX_PINNED) {
+        return Response.json({ error: `${CATEGORY_LABEL[cat]} 대표는 ${MAX_PINNED}개까지 지정할 수 있어요. ${CATEGORY_LABEL[cat]}의 다른 대표를 먼저 빼주세요.` }, { status: 400 });
+      }
     }
   }
   const story = await store.updateStory(id, patch);

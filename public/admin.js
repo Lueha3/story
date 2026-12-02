@@ -119,7 +119,7 @@
     $('cntHidden').textContent = stories.filter((s) => s.hidden).length;
     $('cntBad').textContent = stories.filter(badLink).length;
     $('badTab').hidden = !stories.some(badLink) && filter !== 'badlink';
-    $('cntPin').textContent = stories.filter((s) => s.pinnedAt).length + '/12';
+    $('cntPin').textContent = stories.filter((s) => s.pinnedAt).length;
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
     drawCats();
     drawSelBar();
@@ -170,7 +170,7 @@
       CATS.map((c) => '<button type="button" data-cat="' + c[0] + '" aria-pressed="' + (s.category === c[0]) + '"><span>' + c[1] + '</span></button>').join('') +
       '</div>' +
       '<h3>표시</h3><div class="reg-mk" role="group" aria-label="사진 위 표시">' +
-      '<button type="button" class="mk-btn" data-mk="pin" aria-pressed="' + Boolean(s.pinnedAt) + '"><span>★ 대표</span></button>' +
+      '<button type="button" class="mk-btn" data-mk="pin" aria-pressed="' + Boolean(s.pinnedAt) + '"><span>★ 대표 ' + stories.filter((x) => x.pinnedAt && x.category === s.category).length + '/9</span></button>' +
       '<button type="button" class="mk-btn" data-mk="sale" aria-pressed="' + Boolean(s.timeSale) + '"><span>타임세일</span></button>' +
       '<button type="button" class="mk-btn" data-mk="soldout" aria-pressed="' + (s.saleState === 'soldout') + '"><span>품절</span></button>' +
       '<button type="button" class="mk-btn" data-mk="expired" aria-pressed="' + (s.saleState === 'expired') + '"><span>기간만료</span></button>' +
