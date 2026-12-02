@@ -1187,6 +1187,11 @@
   $('pickMatch').addEventListener('click', () => { $('shots').value = ''; $('shots').click(); });
   $('shots').addEventListener('change', async () => {
     const shots = Array.prototype.slice.call($('shots').files || []);
+    // Captures are read in the order they were taken. A phone numbers its pictures (IMG_0783, IMG_0784…),
+    // so that number orders them even when the picker hands them over shuffled; otherwise the picked order stays.
+    const num = (f) => { const m = /(\d+)(?=\.[a-z0-9]+$)/i.exec(f.name || ''); return m ? Number(m[1]) : NaN; };
+    const nums = shots.map(num);
+    if (nums.every((n) => !isNaN(n)) && new Set(nums).size === nums.length) shots.sort((x, y) => num(x) - num(y));
     if (!shots.length || !picked.length) return;
     const btns = [$('pickMatch'), $('pickAll'), $('pickGo')];
     btns.forEach((b) => { b.disabled = true; });

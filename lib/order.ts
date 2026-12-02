@@ -25,12 +25,17 @@ const Result = z.object({
 const SYSTEM = `You put photos in the order they have in an iPhone photo library.
 
 You get two things:
-1. "Captures": screenshots of the iPhone Photos app showing the library as a grid (usually 3 columns).
+1. "Captures": pictures of the iPhone Photos app showing the library as a grid (usually 3 columns). A capture
+   is either a whole screenshot or a piece cut out of one by hand (just a few rows of the grid).
    The grid reads left to right, then top to bottom: the top-left cell is the earliest, the bottom-right the latest.
-   Several captures are taken while scrolling, so one capture continues where another ends and they overlap:
-   the last rows of one capture are the first rows of the next. The captures may be given in any order; use the
-   overlapping rows to chain them, the capture that shows earlier rows first. Count each library cell once.
-   Parts of the screen cover the grid (the title and date at the top, buttons at the bottom) and the first or
+   The captures are given in library order: Capture 1 shows the earliest rows, the next capture carries on
+   below it, and so on. Two cases, both common:
+   - No overlap: the next capture starts with the row right after the last row of the one before. Simply
+     continue; do not look for a repeated row that is not there.
+   - Overlap: the first rows of a capture repeat the last rows of the one before (taken while scrolling).
+     Count each library cell once. Only treat rows as repeated when they show the very same pictures in the
+     same positions; two different stories about a similar product are different cells.
+   Parts of a screenshot cover the grid (the title and date at the top, buttons at the bottom) and the first or
    last row may be cut off; a cell that is partly hidden still counts if its picture can be recognised.
 2. "Photos": the full pictures, each labelled "Photo N". They are Instagram story images of fashion products
    (a product picture, a Korean caption, a price). In the grid each one appears as a small crop of its middle.
