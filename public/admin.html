@@ -273,6 +273,9 @@ body.admin .app { max-width: 1320px; }
 .sel-days:empty { display: none; }
 .sel-days > b { font-size: 13px; color: var(--fg-3); margin-right: 2px; }
 .sel-days .chip > span { height: 30px; padding: 0 11px; font-size: 13px; }
+.sel-timer { display: flex; align-items: center; gap: 6px; height: 44px; font-size: 13px; font-weight: 700; color: var(--fg); }
+.sel-timer select { height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 17px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; font-weight: 700; }
+.sel-timer select:disabled { opacity: 0.5; }
 </style>
 </head>
 <body class="admin">
@@ -403,6 +406,14 @@ body.admin .app { max-width: 1320px; }
             <div class="selbar-on" id="selTools" hidden>
               <button type="button" class="pill" id="selAll"><span>전체 선택</span></button>
               <div class="sel-days" id="selDays" role="group" aria-label="올린 날짜로 선택"></div>
+              <label class="sel-timer"><span>선택한 상품 타이머</span>
+                <select id="selTimer" aria-label="선택한 상품에 타이머 지정" disabled>
+                  <option value="">고르기</option>
+                  <option value="0">오늘 자정</option>
+                  <option value="1">내일 자정</option>
+                  <option value="2">모레 자정</option>
+                  <option value="off">타이머 없음</option>
+                </select></label>
               <button type="button" class="pill danger" id="selDelete" disabled><span>선택 삭제</span></button>
             </div>
           </div>
@@ -445,6 +456,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796188057"></script>
+<script src="/admin.js?v=1796189198"></script>
 </body>
 </html>

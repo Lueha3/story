@@ -360,6 +360,7 @@
     $('selTools').hidden = !selecting;
     $('selAll').querySelector('span').textContent = sel.size && sel.size === ids.size ? '전체 선택 풀기' : '전체 선택 (' + ids.size + ')';
     drawDays();
+    $('selTimer').disabled = !sel.size;
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
@@ -492,6 +493,27 @@
     armedBulk = false;
     render();
     say(allOn ? '그 날짜의 선택을 풀었어요' : list.length + '개를 선택했어요');
+  });
+  // one timer for everything selected: picking a time saves it at once
+  $('selTimer').addEventListener('change', async () => {
+    const v = $('selTimer').value;
+    const ids = Array.from(sel);
+    $('selTimer').value = '';
+    if (!v || !ids.length) return;
+    $('selTimer').disabled = true;
+    try {
+      const d = await api('/api/admin/stories/timer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: ids, timer: v === 'off' ? null : Number(v) }),
+      });
+      stories.forEach((s) => { if (sel.has(s.id)) s.hideAt = d.hideAt; });
+      render();
+      say(d.hideAt ? d.saved + '개에 타이머를 걸었어요. ' + endLabel(d.hideAt) + '에 자동으로 숨겨져요' : d.saved + '개의 타이머를 껐어요');
+    } catch (err) {
+      say(err.message);
+    }
+    $('selTimer').disabled = !sel.size;
   });
   $('selAll').addEventListener('click', () => {
     const ids = visible().map((s) => s.id);
