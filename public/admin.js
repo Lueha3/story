@@ -27,6 +27,7 @@
   let selecting = false;
   const sel = new Set();
   let armedBulk = false;
+  let sinceIds = [];
 
   // A picture that fails to load (a busy moment on the server) is asked for again a few times
   // instead of staying a broken box.
@@ -359,6 +360,7 @@
     $('selToggle').querySelector('span').textContent = selecting ? '선택 해제' : '선택';
     $('selTools').hidden = !selecting;
     $('selAll').querySelector('span').textContent = sel.size && sel.size === ids.size ? '전체 선택 풀기' : '전체 선택 (' + ids.size + ')';
+    $('selSinceGo').querySelector('span').textContent = sinceOn() ? '선택 해제' : '모두 선택';
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
@@ -463,12 +465,24 @@
     const p = (n) => (n < 10 ? '0' + n : '' + n);
     $('selSince').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00';
   })();
+  // what "이후 올린 것 · 모두 선택" last picked: the same button then takes exactly those off again
+  function sinceOn() { return sinceIds.length > 0 && sinceIds.every((id) => sel.has(id)); }
+  $('selSince').addEventListener('change', () => { sinceIds = []; drawSelBar(); });
   $('selSinceGo').addEventListener('click', () => {
+    if (sinceOn()) {
+      sinceIds.forEach((id) => sel.delete(id));
+      sinceIds = [];
+      armedBulk = false;
+      render();
+      say('선택을 풀었어요');
+      return;
+    }
     const t = Date.parse($('selSince').value);
     if (!t) { say('시각을 먼저 골라주세요'); return; }
     const hit = visible().filter((s) => Date.parse(s.createdAt) >= t);
     sel.clear();
     hit.forEach((s) => sel.add(s.id));
+    sinceIds = hit.map((s) => s.id);
     armedBulk = false;
     render();
     say(hit.length ? hit.length + '개를 선택했어요. 맞는지 확인하고 선택 삭제를 누르세요' : '그 시각 이후에 올린 것이 없어요');
