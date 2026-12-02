@@ -269,6 +269,10 @@ body.admin .app { max-width: 1320px; }
 .pk.unsure .pk-n { background: #ff8a00; border-color: #ff8a00; color: #1c1a0e; }
 .pk.unsure::before { content: "확인"; position: absolute; left: 6px; top: 6px; z-index: 1; padding: 3px 7px 2px; border-radius: 9px; background: #ff8a00; color: #1c1a0e; font-size: 11px; font-weight: 700; }
 .pk.lost::before { content: "못 찾음"; position: absolute; left: 6px; top: 6px; z-index: 1; padding: 3px 7px 2px; border-radius: 9px; background: #d0354f; color: #ffffff; font-size: 11px; font-weight: 700; }
+.sel-days { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; flex-basis: 100%; }
+.sel-days:empty { display: none; }
+.sel-days > b { font-size: 13px; color: var(--fg-3); margin-right: 2px; }
+.sel-days .chip > span { height: 30px; padding: 0 11px; font-size: 13px; }
 </style>
 </head>
 <body class="admin">
@@ -398,8 +402,7 @@ body.admin .app { max-width: 1320px; }
             <button type="button" class="pill" id="selToggle"><span>선택</span></button>
             <div class="selbar-on" id="selTools" hidden>
               <button type="button" class="pill" id="selAll"><span>전체 선택</span></button>
-              <label class="sel-since"><input type="datetime-local" id="selSince" aria-label="이 시각 이후에 올린 것"><span>이후 올린 것</span></label>
-              <button type="button" class="pill" id="selSinceGo"><span>모두 선택</span></button>
+              <div class="sel-days" id="selDays" role="group" aria-label="올린 날짜로 선택"></div>
               <button type="button" class="pill danger" id="selDelete" disabled><span>선택 삭제</span></button>
             </div>
           </div>
@@ -442,6 +445,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796186026"></script>
+<script src="/admin.js?v=1796186174"></script>
 </body>
 </html>

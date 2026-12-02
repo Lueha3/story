@@ -27,7 +27,6 @@
   let selecting = false;
   const sel = new Set();
   let armedBulk = false;
-  let sinceIds = [];
 
   // A picture that fails to load (a busy moment on the server) is asked for again a few times
   // instead of staying a broken box.
@@ -360,7 +359,7 @@
     $('selToggle').querySelector('span').textContent = selecting ? '선택 해제' : '선택';
     $('selTools').hidden = !selecting;
     $('selAll').querySelector('span').textContent = sel.size && sel.size === ids.size ? '전체 선택 풀기' : '전체 선택 (' + ids.size + ')';
-    $('selSinceGo').querySelector('span').textContent = sinceOn() ? '선택 해제' : '모두 선택';
+    drawDays();
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
@@ -459,33 +458,40 @@
     armedBulk = false;
     render();
   });
-  // pick everything uploaded after a moment (for undoing a whole batch); starts at 8 this morning
-  (function () {
-    const d = new Date();
-    const p = (n) => (n < 10 ? '0' + n : '' + n);
-    $('selSince').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T08:00';
-  })();
-  // what "이후 올린 것 · 모두 선택" last picked: the same button then takes exactly those off again
-  function sinceOn() { return sinceIds.length > 0 && sinceIds.every((id) => sel.has(id)); }
-  $('selSince').addEventListener('change', () => { sinceIds = []; drawSelBar(); });
-  $('selSinceGo').addEventListener('click', () => {
-    if (sinceOn()) {
-      sinceIds.forEach((id) => sel.delete(id));
-      sinceIds = [];
-      armedBulk = false;
-      render();
-      say('선택을 풀었어요');
-      return;
-    }
-    const t = Date.parse($('selSince').value);
-    if (!t) { say('시각을 먼저 골라주세요'); return; }
-    const hit = visible().filter((s) => Date.parse(s.createdAt) >= t);
-    sel.clear();
-    hit.forEach((s) => sel.add(s.id));
-    sinceIds = hit.map((s) => s.id);
+  // Pick by upload day: one chip per day (Korea time) that has stories in the list. A chip selects every
+  // story uploaded that day; several days can be on at once. Tapping a chip that is on takes its day off.
+  function dayOf(s) {
+    const k = new Date(Date.parse(s.createdAt) + 9 * 3600 * 1000);
+    return k.getUTCFullYear() + '-' + (k.getUTCMonth() + 1) + '-' + k.getUTCDate();
+  }
+  function drawDays() {
+    if (!selecting) { $('selDays').innerHTML = ''; return; }
+    const days = [];
+    const count = {};
+    const on = {};
+    visible().forEach((s) => {
+      const d = dayOf(s);
+      if (!count[d]) { count[d] = 0; on[d] = 0; days.push([d, Date.parse(s.createdAt)]); }
+      count[d] += 1;
+      if (sel.has(s.id)) on[d] += 1;
+    });
+    days.sort((x, y) => y[1] - x[1]);
+    const week = ['일', '월', '화', '수', '목', '금', '토'];
+    $('selDays').innerHTML = (days.length ? '<b>올린 날짜</b>' : '') + days.map((x) => {
+      const p = x[0].split('-');
+      const wd = week[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()];
+      return '<button type="button" class="pill chip" data-day="' + x[0] + '" aria-pressed="' + (on[x[0]] === count[x[0]]) + '"><span>' + p[1] + '/' + p[2] + ' ' + wd + '<small>' + count[x[0]] + '</small></span></button>';
+    }).join('');
+  }
+  $('selDays').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day]');
+    if (!b) return;
+    const list = visible().filter((s) => dayOf(s) === b.dataset.day);
+    const allOn = list.every((s) => sel.has(s.id));
+    list.forEach((s) => { if (allOn) sel.delete(s.id); else sel.add(s.id); });
     armedBulk = false;
     render();
-    say(hit.length ? hit.length + '개를 선택했어요. 맞는지 확인하고 선택 삭제를 누르세요' : '그 시각 이후에 올린 것이 없어요');
+    say(allOn ? '그 날짜의 선택을 풀었어요' : list.length + '개를 선택했어요');
   });
   $('selAll').addEventListener('click', () => {
     const ids = visible().map((s) => s.id);
