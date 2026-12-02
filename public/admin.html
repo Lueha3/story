@@ -262,6 +262,13 @@ body.admin .app { max-width: 1320px; }
 .fix .row { gap: 4px 10px; }
 .fix .hint { margin: 4px 0; }
 .msg { overflow-wrap: anywhere; }
+.pick-msg { flex: none; margin: 0; padding: 8px max(12px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; font-weight: 700; white-space: pre-line; }
+.pick-f { flex-wrap: wrap; }
+/* a photo the AI numbered without being certain: check this one by eye */
+.pk.unsure::after { border-color: #ff8a00; border-style: dashed; }
+.pk.unsure .pk-n { background: #ff8a00; border-color: #ff8a00; color: #1c1a0e; }
+.pk.unsure::before { content: "확인"; position: absolute; left: 6px; top: 6px; z-index: 1; padding: 3px 7px 2px; border-radius: 9px; background: #ff8a00; color: #1c1a0e; font-size: 11px; font-weight: 700; }
+.pk.lost::before { content: "못 찾음"; position: absolute; left: 6px; top: 6px; z-index: 1; padding: 3px 7px 2px; border-radius: 9px; background: #d0354f; color: #ffffff; font-size: 11px; font-weight: 700; }
 </style>
 </head>
 <body class="admin">
@@ -413,7 +420,10 @@ body.admin .app { max-width: 1320px; }
   </div>
   <div class="pick-strip" id="pickStrip"></div>
   <div class="pick-grid" id="pickGrid"></div>
+  <p class="pick-msg" id="pickMsg" role="status" aria-live="polite" hidden></p>
   <div class="pick-f">
+    <input type="file" id="shots" accept="image/*" multiple hidden>
+    <button type="button" class="pill solid" id="pickMatch"><span>사진첩 대조</span></button>
     <button type="button" class="pill" id="pickAll"><span>고른 순서로 모두 선택</span></button>
     <span>옆으로 밀면 여러 장 선택<br>마지막 번호가 사이트 맨 앞</span>
   </div>
@@ -432,6 +442,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796178266"></script>
+<script src="/admin.js?v=1796180257"></script>
 </body>
 </html>

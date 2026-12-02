@@ -1009,11 +1009,17 @@
   // After the phone's picker, the picked photos open in our own sheet. Tapping them numbers them
   // 1, 2, 3… in the order they should be posted; they upload in that order, the last number newest.
   let picked = [];
+  // after "사진첩 대조": photos the AI was not certain about, and photos it could not find in the captures
+  const matchUnsure = new Set();
+  const matchLost = new Set();
   let order = [];
   function closePicker() {
     picked.forEach((p) => URL.revokeObjectURL(p.url));
     picked = [];
     order = [];
+    matchUnsure.clear();
+    matchLost.clear();
+    $('pickMsg').hidden = true;
     $('pick').hidden = true;
     document.documentElement.style.overflow = '';
     $('files').value = '';
@@ -1026,6 +1032,8 @@
       for (let i = 0; i < tiles.length; i += 1) {
         const n = order.indexOf(i);
         tiles[i].classList.toggle('on', n >= 0);
+        tiles[i].classList.toggle('unsure', n >= 0 && matchUnsure.has(i));
+        tiles[i].classList.toggle('lost', n < 0 && matchLost.has(i));
         tiles[i].setAttribute('aria-pressed', String(n >= 0));
         tiles[i].setAttribute('aria-label', '사진 ' + (i + 1) + (n >= 0 ? ', ' + (n + 1) + '번' : ', 선택 안 됨'));
         tiles[i].lastChild.textContent = n >= 0 ? String(n + 1) : '';
@@ -1035,7 +1043,7 @@
     }
     $('pickGrid').innerHTML = picked.map((p, i) => {
       const n = order.indexOf(i);
-      return '<button type="button" class="pk' + (n >= 0 ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + (n >= 0) + '" aria-label="사진 ' + (i + 1) + (n >= 0 ? ', ' + (n + 1) + '번' : ', 선택 안 됨') + '">' +
+      return '<button type="button" class="pk' + (n >= 0 ? ' on' : '') + (n >= 0 && matchUnsure.has(i) ? ' unsure' : '') + (n < 0 && matchLost.has(i) ? ' lost' : '') + '" data-i="' + i + '" aria-pressed="' + (n >= 0) + '" aria-label="사진 ' + (i + 1) + (n >= 0 ? ', ' + (n + 1) + '번' : ', 선택 안 됨') + '">' +
         '<img src="' + p.url + '" alt="">' + '<span class="pk-n">' + (n >= 0 ? n + 1 : '') + '</span></button>';
     }).join('');
     drawStrip();
@@ -1050,6 +1058,9 @@
     $('pickAll').querySelector('span').textContent = order.length === picked.length ? '모두 해제' : '고른 순서로 모두 선택';
   }
   function toggle(i) {
+    // touching a photo by hand settles it
+    matchUnsure.delete(i);
+    matchLost.delete(i);
     const n = order.indexOf(i);
     if (n >= 0) order.splice(n, 1);
     else order.push(i);
@@ -1156,7 +1167,65 @@
     const b = e.target.closest('.ps');
     if (b) toggle(Number(b.dataset.i));
   });
+  // ---- 사진첩 대조: number the photos in the order of the phone's photo library ----
+  // The owner picks screenshots of the Photos app (scrolled, overlapping a little); the AI reads the grid
+  // and the photos here get their numbers in that same order. Nothing is uploaded by this step.
+  async function toJpeg64(file, maxSide, quality) {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * scale));
+    c.height = Math.max(1, Math.round(bmp.height * scale));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return c.toDataURL('image/jpeg', quality).split(',')[1];
+  }
+  function pickSay(msg) {
+    $('pickMsg').textContent = msg;
+    $('pickMsg').hidden = !msg;
+  }
+  $('pickMatch').addEventListener('click', () => { $('shots').value = ''; $('shots').click(); });
+  $('shots').addEventListener('change', async () => {
+    const shots = Array.prototype.slice.call($('shots').files || []);
+    if (!shots.length || !picked.length) return;
+    const btns = [$('pickMatch'), $('pickAll'), $('pickGo')];
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      pickSay('사진을 준비하는 중이에요.');
+      // small copies keep the request under the size the server accepts
+      const side = picked.length > 90 ? 220 : picked.length > 50 ? 280 : 360;
+      const photos = [];
+      for (let i = 0; i < picked.length; i += 1) photos.push(await toJpeg64(picked[i].file, side, 0.7));
+      const captures = [];
+      for (let i = 0; i < shots.length; i += 1) captures.push(await toJpeg64(shots[i], shots.length > 6 ? 1100 : 1400, 0.75));
+      const body = JSON.stringify({ captures: captures, photos: photos });
+      if (body.length > 4.2 * 1024 * 1024) throw new Error('한 번에 보내기엔 사진이 너무 많아요. 사진을 나눠서 올려주세요.');
+      pickSay('AI가 사진첩 캡처 ' + shots.length + '장과 사진 ' + picked.length + '장을 대조하는 중이에요. 1~2분 걸릴 수 있어요. 화면을 닫지 마세요.');
+      const d = await api('/api/admin/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body });
+      order = d.order.slice();
+      matchUnsure.clear();
+      matchLost.clear();
+      d.unsure.forEach((i) => matchUnsure.add(i));
+      d.missing.forEach((i) => matchLost.add(i));
+      drawPicker();
+      let msg = '사진첩 순서대로 ' + d.order.length + '장에 번호를 매겼어요.';
+      if (d.unsure.length) msg += '\n주황색 \'확인\' ' + d.unsure.length + '장은 비슷한 사진이 있어서 확실하지 않아요. 번호가 맞는지 봐주세요.';
+      if (d.missing.length) msg += '\n빨간색 \'못 찾음\' ' + d.missing.length + '장은 캡처에서 찾지 못해 번호가 없어요. 직접 눌러 넣거나 빼고 올리세요.';
+      if (d.extra) msg += '\n캡처에는 있는데 고르지 않은 사진이 ' + d.extra + '장 있어요.';
+      if (!d.unsure.length && !d.missing.length) msg += ' 확인 후 올리기를 누르세요.';
+      pickSay(msg);
+      const first = $('pickGrid').querySelector('.pk.unsure, .pk.lost');
+      if (first) first.scrollIntoView({ block: 'center' });
+    } catch (err) {
+      pickSay('대조하지 못했어요. ' + err.message);
+    }
+    btns.forEach((b) => { b.disabled = false; });
+    $('pickGo').disabled = !order.length;
+  });
+
   $('pickAll').addEventListener('click', () => {
+    matchUnsure.clear();
+    matchLost.clear();
     order = order.length === picked.length ? [] : picked.map((p, i) => i);
     drawPicker();
   });
