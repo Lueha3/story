@@ -15,6 +15,9 @@
   let batch = null;
   // set while photos are being sent: { at, total }
   let uploading = null;
+  // the link text last saved in order, so its count is not compared again with what is left
+  let savedText = '';
+  let savedCount = 0;
   // the list opens on every story; the other tabs narrow it down
   let filter = 'all';
   // category and order for the list; upload order (oldest first) is the default, as link pairing needs it
@@ -691,6 +694,8 @@
   function drawLinkCount() {
     const links = readLinks($('bulkText').value);
     if (!links.length) { $('bulkCount').textContent = ''; return; }
+    // these very links were just saved: say so instead of comparing them with what is left
+    if (savedText && $('bulkText').value === savedText) { $('bulkCount').textContent = '이 링크 ' + savedCount + '개는 방금 넣었어요.'; return; }
     const t = orderTargets();
     // while photos are still going up, the count to compare with is how many were picked
     const need = uploading ? uploading.total : t.list.length;
@@ -750,6 +755,8 @@
       }
       const d = await saveLinks(pairs);
       lastOrdered = before;
+      savedText = text;
+      savedCount = d.saved;
       if (t.mode === 'batch') {
         await api('/api/admin/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: batch.slots, total: batch.total, done: true }) }).catch(() => {});
       }
@@ -773,6 +780,7 @@
     $('bulkUndo').disabled = true;
     try {
       await saveLinks(lastOrdered);
+      savedText = '';
       if (batch) await api('/api/admin/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: batch.slots, total: batch.total, done: false }) }).catch(() => {});
       renderBulk('방금 넣은 링크 ' + lastOrdered.length + '개를 취소했어요. 그 사진들은 넣기 전 상태로 돌아갔어요.');
       bulkPairs = [];
