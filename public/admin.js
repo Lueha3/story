@@ -373,6 +373,14 @@
     $('selAll').querySelector('span').textContent = sel.size && sel.size === ids.size ? '전체 선택 풀기' : '전체 선택 (' + ids.size + ')';
     drawDays();
     $('selTimer').disabled = !sel.size;
+    // each button counts what it would change: shown stories to hide, hidden ones to show
+    const pickedNow = stories.filter((s) => sel.has(s.id));
+    const nHide = pickedNow.filter((s) => !s.hidden).length;
+    const nShow = pickedNow.length - nHide;
+    $('selHide').disabled = !nHide;
+    $('selHide').querySelector('span').textContent = nHide ? '선택 숨기기 (' + nHide + ')' : '선택 숨기기';
+    $('selShow').disabled = !nShow;
+    $('selShow').querySelector('span').textContent = nShow ? '선택 보이기 (' + nShow + ')' : '선택 보이기';
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
@@ -506,6 +514,23 @@
     render();
     say(allOn ? '그 날짜의 선택을 풀었어요' : list.length + '개를 선택했어요');
   });
+  // hide or show everything selected in one go
+  async function setHidden(hidden) {
+    const ids = stories.filter((s) => sel.has(s.id) && Boolean(s.hidden) !== hidden).map((s) => s.id);
+    if (!ids.length) return;
+    $('selHide').disabled = true;
+    $('selShow').disabled = true;
+    try {
+      const d = await api('/api/admin/stories/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, hidden: hidden }) });
+      await reload();
+      say(hidden ? d.saved + '개를 사이트에서 숨겼어요' : d.saved + '개를 다시 보이게 했어요');
+    } catch (err) {
+      say(err.message);
+      drawSelBar();
+    }
+  }
+  $('selHide').addEventListener('click', () => setHidden(true));
+  $('selShow').addEventListener('click', () => setHidden(false));
   // one timer for everything selected: picking a time saves it at once
   $('selTimer').addEventListener('change', async () => {
     const v = $('selTimer').value;
