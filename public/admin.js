@@ -326,6 +326,18 @@
     try { sessionStorage.setItem('honey-edit', editId); } catch (err) { /* storage blocked */ }
   });
   window.addEventListener('pageshow', (e) => { if (!e.persisted) return; try { sessionStorage.removeItem('honey-edit'); } catch (e) { /* storage blocked */ } });
+  // On a phone the picture sits in the middle with empty space on both sides: a tap on the left space
+  // goes to the previous story, on the right space to the next one. Nothing is drawn there.
+  $('editBody').addEventListener('click', (e) => {
+    const pic = $('editBody').querySelector('.edit-pic');
+    const row = $('editBody').querySelector('.reg-row');
+    if (!pic || !row || getComputedStyle(row).flexDirection !== 'column') return;
+    if (e.target.closest('a, button, input, select, textarea, summary, label')) return;
+    const r = pic.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) return;
+    if (e.clientX < r.left) stepEdit(-1);
+    else if (e.clientX > r.right) stepEdit(1);
+  });
   $('editPrev').addEventListener('click', () => stepEdit(-1));
   $('editNext').addEventListener('click', () => stepEdit(1));
   $('editClose').addEventListener('click', closeEdit);
