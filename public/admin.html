@@ -276,6 +276,8 @@ body.admin .app { max-width: 1320px; }
 .sel-timer { display: flex; align-items: center; gap: 6px; height: 44px; font-size: 13px; font-weight: 700; color: var(--fg); }
 .sel-timer select { height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 17px; background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; font-weight: 700; }
 .sel-timer select:disabled { opacity: 0.5; }
+.mk-btn[data-mk="mark"][aria-pressed="true"] > span { background: #1f9d55; border: 1px solid #1f9d55; color: #ffffff; }
+.a-tags .t-mark { background: #1f9d55; }
 </style>
 </head>
 <body class="admin">
@@ -391,6 +393,7 @@ body.admin .app { max-width: 1320px; }
             <button type="button" class="pill chip" data-f="nolink" aria-pressed="false"><span>링크 없음<small id="cntNolink">0</small></span></button>
             <button type="button" class="pill chip" data-f="hidden" aria-pressed="false"><span>숨김<small id="cntHidden">0</small></span></button>
             <button type="button" class="pill chip" data-f="pin" aria-pressed="false"><span>★ 대표<small id="cntPin">0</small></span></button>
+            <button type="button" class="pill chip" data-f="mark" aria-pressed="false"><span>☑ 체크 목록<small id="cntMark">0</small></span></button>
             <button type="button" class="pill chip bad-tab" id="badTab" data-f="badlink" aria-pressed="false" hidden><span>잘못된 링크<small id="cntBad">0</small></span></button>
           </div>
           <div class="row cat-row" role="group" aria-label="카테고리" id="catRow"></div>
@@ -412,6 +415,8 @@ body.admin .app { max-width: 1320px; }
                   <option value="2">모레 자정</option>
                   <option value="off">타이머 없음</option>
                 </select></label>
+              <button type="button" class="pill" id="selMark" disabled><span>선택 체크</span></button>
+              <button type="button" class="pill" id="selUnmark" disabled><span>체크 풀기</span></button>
               <button type="button" class="pill" id="selSave" disabled><span>선택 사진 저장</span></button>
               <button type="button" class="pill" id="selHide" disabled><span>선택 숨기기</span></button>
               <button type="button" class="pill" id="selShow" disabled><span>선택 보이기</span></button>
@@ -457,6 +462,6 @@ body.admin .app { max-width: 1320px; }
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796629002"></script>
+<script src="/admin.js?v=1796629509"></script>
 </body>
 </html>

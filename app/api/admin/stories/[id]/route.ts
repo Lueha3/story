@@ -48,6 +48,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if (t !== null && t !== 0 && t !== 1 && t !== 2) return Response.json({ error: "없는 시간이에요." }, { status: 400 });
     patch.hideAt = t === null ? null : kstMidnight(t);
   }
+  if ("marked" in body) patch.markedAt = body.marked ? new Date().toISOString() : null;
   if ("pinned" in body) patch.pinnedAt = body.pinned ? new Date().toISOString() : null;
   // a deal that is over, or a hidden story, does not stay up front
   if (patch.saleState || patch.hidden) patch.pinnedAt = null;

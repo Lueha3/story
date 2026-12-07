@@ -53,6 +53,8 @@ export interface Story {
   pinnedAt?: string | null;
   /** Timer: the moment (a Korea-time midnight) the story hides itself from the site. */
   hideAt?: string | null;
+  /** The owner's own check mark (a private note in the admin page): when it was put on. */
+  markedAt?: string | null;
 }
 
 export interface QueuedLink {

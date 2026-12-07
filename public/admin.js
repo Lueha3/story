@@ -70,6 +70,7 @@
     if (filter === 'nolink') return stories.filter((s) => !s.hidden && !s.link && s.status !== 'pending');
     if (filter === 'hidden') return stories.filter((s) => s.hidden);
     if (filter === 'badlink') return stories.filter(badLink);
+    if (filter === 'mark') return stories.filter((s) => s.markedAt).sort((a, b) => Date.parse(a.markedAt) - Date.parse(b.markedAt));
     if (filter === 'pin') return stories.filter((s) => s.pinnedAt).sort((a, b) => Date.parse(a.pinnedAt) - Date.parse(b.pinnedAt));
     return stories;
   }
@@ -119,6 +120,7 @@
     $('cntHidden').textContent = stories.filter((s) => s.hidden).length;
     $('cntBad').textContent = stories.filter(badLink).length;
     $('badTab').hidden = !stories.some(badLink) && filter !== 'badlink';
+    $('cntMark').textContent = stories.filter((s) => s.markedAt).length;
     $('cntPin').textContent = stories.filter((s) => s.pinnedAt).length;
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
     drawCats();
@@ -138,6 +140,7 @@
   // still needs doing. Tapping a picture opens it with the form that manages it.
   function tileHTML(s) {
     let tags = '';
+    if (s.markedAt) tags += '<i class="t-mark">☑ 체크</i>';
     if (s.pinnedAt) tags += '<i class="t-pin">★</i>';
     if (s.hidden) tags += '<i class="t-dim">숨김</i>';
     if (s.status === 'pending') tags += '<i>분류 중</i>';
@@ -172,6 +175,7 @@
       '<h3>표시</h3><div class="reg-mk" role="group" aria-label="사진 위 표시">' +
       '<button type="button" class="mk-btn" data-mk="pin" aria-pressed="' + Boolean(s.pinnedAt) + '"><span>★ 대표 ' + stories.filter((x) => x.pinnedAt && x.category === s.category).length + '/9</span></button>' +
       '<button type="button" class="mk-btn" data-mk="sale" aria-pressed="' + Boolean(s.timeSale) + '"><span>타임세일</span></button>' +
+      '<button type="button" class="mk-btn" data-mk="mark" aria-pressed="' + Boolean(s.markedAt) + '"><span>☑ 체크</span></button>' +
       '<button type="button" class="mk-btn" data-mk="soldout" aria-pressed="' + (s.saleState === 'soldout') + '"><span>품절</span></button>' +
       '<button type="button" class="mk-btn" data-mk="expired" aria-pressed="' + (s.saleState === 'expired') + '"><span>기간만료</span></button>' +
       '</div>' +
@@ -382,6 +386,12 @@
     $('selHide').querySelector('span').textContent = nHide ? '선택 숨기기 (' + nHide + ')' : '선택 숨기기';
     $('selShow').disabled = !nShow;
     $('selShow').querySelector('span').textContent = nShow ? '선택 보이기 (' + nShow + ')' : '선택 보이기';
+    const nMark = pickedNow.filter((s) => !s.markedAt).length;
+    const nUnmark = pickedNow.length - nMark;
+    $('selMark').disabled = !nMark;
+    $('selMark').querySelector('span').textContent = nMark ? '선택 체크 (' + nMark + ')' : '선택 체크';
+    $('selUnmark').disabled = !nUnmark;
+    $('selUnmark').querySelector('span').textContent = nUnmark ? '체크 풀기 (' + nUnmark + ')' : '체크 풀기';
     $('selSave').disabled = !sel.size;
     $('selSave').querySelector('span').textContent = !sel.size ? '선택 사진 저장' : (savePack && savePack.key === 'sel:' + pickedNow.map((s) => s.id).join(',') ? '준비됐어요. 한 번 더 누르면 저장' : '선택 사진 저장 (' + sel.size + ')');
     $('selDelete').disabled = !sel.size;
@@ -585,6 +595,24 @@
     }
     drawSelBar();
   });
+
+  // the owner's check mark on everything selected, in the order the list shows them
+  async function setMarked(marked) {
+    const ids = visible().filter((s) => sel.has(s.id) && Boolean(s.markedAt) !== marked).map((s) => s.id);
+    if (!ids.length) return;
+    $('selMark').disabled = true;
+    $('selUnmark').disabled = true;
+    try {
+      const d = await api('/api/admin/stories/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, marked: marked }) });
+      await reload();
+      say(marked ? d.saved + '개를 체크했어요' : d.saved + '개의 체크를 풀었어요');
+    } catch (err) {
+      say(err.message);
+      drawSelBar();
+    }
+  }
+  $('selMark').addEventListener('click', () => setMarked(true));
+  $('selUnmark').addEventListener('click', () => setMarked(false));
 
   // hide or show everything selected in one go
   async function setHidden(hidden) {
@@ -982,6 +1010,13 @@
       if (mk) {
         // time sale switches on and off; sold out and expired replace each other, a second tap clears
         let patch;
+        if (mk.dataset.mk === 'mark') {
+          const was = Boolean(s.markedAt);
+          await update(s, { marked: !was });
+          render();
+          say(was ? '체크를 풀었어요' : "체크했어요. '체크 목록'에서 모아 볼 수 있어요");
+          return;
+        }
         if (mk.dataset.mk === 'pin') {
           const was = Boolean(s.pinnedAt);
           await update(s, { pinned: !was });

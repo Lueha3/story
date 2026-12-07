@@ -34,6 +34,7 @@ function rowToStory(r: Row): Story {
     saleState: r.sale_state === "soldout" || r.sale_state === "expired" ? r.sale_state : null,
     pinnedAt: r.pinned_at ? iso(r.pinned_at) : null,
     hideAt: r.hide_at ? iso(r.hide_at) : null,
+    markedAt: r.marked_at ? iso(r.marked_at) : null,
   };
 }
 
@@ -77,6 +78,7 @@ const STORY_COLS: Record<keyof Story, string> = {
   saleState: "sale_state",
   pinnedAt: "pinned_at",
   hideAt: "hide_at",
+  markedAt: "marked_at",
 };
 
 const LINK_COLS: Record<keyof QueuedLink, string> = {
@@ -161,6 +163,7 @@ export function createVercelStore(databaseUrl: string): Store {
         await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS sale_state text`;
         await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS pinned_at timestamptz`;
         await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS hide_at timestamptz`;
+        await sql`ALTER TABLE stories ADD COLUMN IF NOT EXISTS marked_at timestamptz`;
         await sql`CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL)`;
         await sql`CREATE TABLE IF NOT EXISTS events (
           id bigserial PRIMARY KEY,
