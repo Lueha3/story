@@ -252,6 +252,7 @@
       '</select><span class="reg-m">' + (s.hideAt && endLabel(s.hideAt) ? endLabel(s.hideAt) + '에 자동으로 숨겨져요' : '정한 시각에 사이트에서 자동으로 숨겨져요') + '</span></div>' +
       '<h3>상품링크</h3><div class="reg-l"><div class="link-w"><input type="url" id="editLink" data-link value="' + esc(s.link || '') + '" placeholder="상품링크 붙여넣기 (자동 저장)" aria-label="상품링크" enterkeyhint="done">' +
       '<button type="button" class="link-x" data-clear aria-label="링크 지우기"' + (s.link ? '' : ' hidden') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button></div>' +
+      '<button type="button" class="pill go-link" data-copy' + (s.link ? '' : ' hidden') + '><span>복사</span></button>' +
       '<a class="pill solid go-link" data-go href="' + esc(s.link || '#') + '" rel="noopener"' + (s.link ? '' : ' hidden') + '><span>이동</span></a>' +
       '</div>' +
       fixHTML(s) +
@@ -1069,6 +1070,8 @@
       say(s.link ? '링크를 저장했어요' : '링크를 지웠어요');
       const go = row.querySelector('a[data-go]');
       if (go) { go.href = s.link || '#'; go.hidden = !s.link; }
+      const cp = row.querySelector('[data-copy]');
+      if (cp) cp.hidden = !s.link;
       const x = row.querySelector('[data-clear]');
       if (x) x.hidden = !input.value;
       // the picture grid behind shows the change; the form being typed in is left alone
@@ -1095,6 +1098,24 @@
     } catch (err) {
       say(err.message);
       render();
+    }
+  });
+  // 복사: the saved product link goes to the clipboard
+  $('edit').addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-copy]')) return;
+    const s = stories.find((x) => x.id === editId);
+    if (!s || !s.link) return;
+    try {
+      await navigator.clipboard.writeText(s.link);
+      say('링크를 복사했어요');
+    } catch (err) {
+      // older browsers: select the field and copy from there
+      const input = $('editLink');
+      input.focus();
+      input.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      say(ok ? '링크를 복사했어요' : '복사하지 못했어요. 칸의 링크를 길게 눌러 복사해 주세요');
     }
   });
   // the x inside the link field empties it and saves at once
