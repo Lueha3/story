@@ -194,6 +194,7 @@
       '</div>' +
       fixHTML(s) +
       '<div class="row edit-acts">' +
+      '<button type="button" class="pill" data-act="photo"><span>사진 수정</span></button>' +
       '<button type="button" class="pill" data-act="save"><span>' + (savePack && savePack.key === s.id ? '준비됐어요. 한 번 더 누르면 저장' : '원본 사진 저장') + '</span></button>' +
       '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
       '<button type="button" class="pill danger" data-act="delete"><span>' + (armedDelete === s.id ? '한 번 더 누르면 삭제' : '삭제') + '</span></button>' +
@@ -527,6 +528,26 @@
     render();
     say(allOn ? '그 날짜의 선택을 풀었어요' : list.length + '개를 선택했어요');
   });
+  // ---- 사진 수정: put a new picture on the story that is open ----
+  let photoFor = null;
+  $('photoFile').addEventListener('change', async () => {
+    const f = $('photoFile').files && $('photoFile').files[0];
+    const s = stories.find((x) => x.id === photoFor);
+    if (!f || !s) return;
+    say('새 사진을 올리는 중이에요');
+    try {
+      const fd = new FormData();
+      fd.append('file', await shrink(f), 'photo.jpg');
+      const d = await api('/api/admin/stories/' + encodeURIComponent(s.id) + '/image', { method: 'POST', body: fd });
+      Object.assign(s, d.story);
+      savePack = null;
+      render();
+      say('사진을 바꿨어요. 링크와 카테고리는 그대로예요');
+    } catch (err) {
+      say(err.message);
+    }
+  });
+
   // ---- saving pictures to the phone or computer ----
   // The picture as it was uploaded (before the link sticker was painted out) when it is still kept,
   // otherwise the picture the site shows. On a phone the share sheet opens ("이미지 저장" puts them in
@@ -1046,6 +1067,12 @@
       if (fix) { await applyFix(s, fix.dataset.fix); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
+      if (act.dataset.act === 'photo') {
+        photoFor = s.id;
+        $('photoFile').value = '';
+        $('photoFile').click();
+        return;
+      }
       if (act.dataset.act === 'save') {
         act.disabled = true;
         const done = await savePhotos([s], s.id);

@@ -301,3 +301,40 @@ async function swapForErased(store: Store, id: string, oldUrl: string, image: Bu
     return undefined;
   }
 }
+
+/**
+ * Puts a new picture on a story that is already there (the owner fixed the image). Everything else stays:
+ * the link, the category, the name, the marks, the visit counts. The link sticker in the new picture is
+ * painted out as on upload; reading the picture again never changes the saved name or category.
+ */
+export async function replaceImage(id: string, original: Buffer, originalType: ImageType): Promise<Story> {
+  const store = await getStore();
+  const story = await store.getStory(id);
+  if (!story) throw new Error("스토리를 찾지 못했어요.");
+  const hash = createHash("sha256").update(original).digest("hex");
+  const same = await store.findByHash(hash);
+  if (same && same.id !== id) throw new Error("이미 다른 상품(" + (same.itemName || "이름 없음") + ")에 올라와 있는 사진이에요.");
+
+  let image = original;
+  let type = originalType;
+  try {
+    image = await normalizeImage(original);
+    type = "image/jpeg";
+  } catch (err) {
+    console.error("normalizeImage failed", err);
+  }
+  // named like an upload (id + start of the hash), so "원본 사진 저장" finds this new one
+  let imageUrl = await store.putImage(id + "-" + hash.slice(0, 12) + "." + EXT[type], image, type);
+  let linkBox: LinkBox | null = null;
+  try {
+    const c = await classifyStory(image, type);
+    if (c.ok && c.linkBox) {
+      linkBox = c.linkBox;
+      imageUrl = (await swapForErased(store, id, imageUrl, image, c.linkBox)) ?? imageUrl;
+    }
+  } catch (err) {
+    console.error("replaceImage: reading the new picture failed for " + id, err);
+  }
+  const updated = await store.updateStory(id, { imageUrl, imageHash: hash, linkBox, stickerChecked: true });
+  return updated ?? { ...story, imageUrl, imageHash: hash, linkBox, stickerChecked: true };
+}
