@@ -114,6 +114,7 @@
     if (filter === 'check') return stories.filter((s) => !s.hidden && (!s.sure || s.status === 'failed'));
     if (filter === 'nolink') return stories.filter((s) => !s.hidden && !s.link && s.status !== 'pending');
     if (filter === 'hidden') return stories.filter((s) => s.hidden);
+    if (filter === 'shown') return stories.filter((s) => !s.hidden);
     if (filter === 'badlink') return stories.filter(badLink);
     if (filter === 'mark') return stories.filter((s) => s.markedAt).sort((a, b) => Date.parse(a.markedAt) - Date.parse(b.markedAt));
     if (filter === 'pin') return stories.filter((s) => s.pinnedAt).sort((a, b) => Date.parse(a.pinnedAt) - Date.parse(b.pinnedAt));
@@ -166,6 +167,7 @@
     $('cntNolink').textContent = stories.filter((s) => !s.hidden && !s.link && s.status !== 'pending').length;
     $('cntAll').textContent = stories.length;
     $('cntHidden').textContent = stories.filter((s) => s.hidden).length;
+    $('cntShown').textContent = stories.filter((s) => !s.hidden).length;
     $('cntBad').textContent = stories.filter(badLink).length;
     $('badTab').hidden = !stories.some(badLink) && filter !== 'badlink';
     const dups = dupGroups();
