@@ -326,6 +326,9 @@ body.admin .app { max-width: 1320px; }
 .dd-kind:disabled { opacity: 1; background: var(--line); cursor: default; }
 .a-tags .t-dup { background: #7a4bd6; }
 .reg-l .go-link > span { padding: 0 12px; }
+/* the owner's check mark sits in the very middle of the picture */
+.a-check { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); padding: 6px 12px 5px; border-radius: 99px; background: #1f9d55; color: #ffffff; font-size: 14px; line-height: 1.2; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.a-tile.is-hidden .a-check { opacity: 1; }
 </style>
 <script>try { var t = localStorage.getItem('honey-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -529,6 +532,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796646137"></script>
+<script src="/admin.js?v=1796660388"></script>
 </body>
 </html>

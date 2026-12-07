@@ -196,7 +196,6 @@
   function tileHTML(s) {
     let tags = '';
     if (dupSize[s.id]) tags += '<i class="t-dup">중복 ' + dupSize[s.id] + '개</i>';
-    if (s.markedAt) tags += '<i class="t-mark">☑ 체크</i>';
     if (s.pinnedAt) tags += '<i class="t-pin">★</i>';
     if (s.hidden) tags += '<i class="t-dim">숨김</i>';
     if (s.status === 'pending') tags += '<i>분류 중</i>';
@@ -208,6 +207,7 @@
     return '<button type="button" class="a-tile' + (s.hidden ? ' is-hidden' : '') + (on ? ' is-sel' : '') + '" data-id="' + esc(s.id) + '"' + (selecting ? ' aria-pressed="' + on + '"' : '') +
       ' aria-label="' + esc((s.itemName || '이름 없음') + (selecting ? ' 선택' : ' 관리하기')) + '">' +
       '<div class="card"><img src="' + esc(s.imageUrl) + '" alt="" loading="lazy" decoding="async">' + thumbMarks(s) +
+      (s.markedAt ? '<span class="a-check">☑ 체크</span>' : '') +
       (tags ? '<span class="a-tags">' + tags + '</span>' : '') + (selecting ? '<span class="a-chk" aria-hidden="true">' + (on ? '✓' : '') + '</span>' : '') + '</div>' +
       // while sorting by price, the price read from the story leads the name so the order can be checked
       '<span class="a-name">' + (sortMode === 'price' ? '<b>' + (priceOf(s) === Infinity ? '가격 모름' : priceOf(s).toLocaleString('ko-KR') + '원') + '</b> ' : '') + esc(s.itemName || '이름 없음') + '</span></button>';
