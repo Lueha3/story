@@ -278,6 +278,13 @@ body.admin .app { max-width: 1320px; }
 .sel-timer select:disabled { opacity: 0.5; }
 .mk-btn[data-mk="mark"][aria-pressed="true"] > span { background: #1f9d55; border: 1px solid #1f9d55; color: #ffffff; }
 .a-tags .t-mark { background: #1f9d55; }
+/* the five marks stay on one line on a phone */
+@media (max-width: 640px) {
+  .edit .reg-mk { flex-wrap: nowrap; gap: 0 3px; overflow-x: auto; scrollbar-width: none; }
+  .edit .reg-mk::-webkit-scrollbar { display: none; }
+  .edit .mk-btn { flex: none; }
+  .edit .mk-btn > span { padding: 0 7px; font-size: 12px; letter-spacing: -0.02em; }
+}
 </style>
 </head>
 <body class="admin">
