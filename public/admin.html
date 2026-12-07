@@ -317,6 +317,13 @@ body.admin .app { max-width: 1320px; }
 .dd-act:disabled { display: none; }
 .dd-danger { color: #e0566c; }
 .dd.is-off > summary { pointer-events: none; opacity: 0.45; }
+/* what the selection is made of; tapping a kind keeps only that kind selected */
+.dd-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.dd-kinds:empty { display: none; }
+.dd-kinds > span { flex-basis: 100%; font-size: 12px; color: var(--fg-2); }
+.dd-kind { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.dd-kind b { margin-left: 5px; font-weight: 500; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.dd-kind:disabled { opacity: 1; background: var(--line); cursor: default; }
 </style>
 <script>try { var t = localStorage.getItem('honey-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -459,6 +466,7 @@ body.admin .app { max-width: 1320px; }
               <details class="dd" id="selActBox">
                 <summary class="pill solid"><span><b id="selActLabel">선택한 상품</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></summary>
                 <div class="dd-list dd-menu" role="group" aria-label="선택한 상품에 할 일">
+                  <div class="dd-kinds" id="selKinds" role="group" aria-label="선택한 것 중 이것만 남기기"></div>
                   <label class="dd-row"><span>타이머</span>
                     <select id="selTimer" aria-label="선택한 상품에 타이머 지정" disabled>
                       <option value="">고르기</option>
@@ -517,6 +525,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796635828"></script>
+<script src="/admin.js?v=1796636490"></script>
 </body>
 </html>

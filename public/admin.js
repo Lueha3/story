@@ -407,6 +407,16 @@
     if (!sel.size) $('selActBox').open = false;
     // each button counts what it would change: shown stories to hide, hidden ones to show
     const pickedNow = stories.filter((s) => sel.has(s.id));
+    // what the selection is made of; a kind that is only part of it can be tapped to keep just that kind
+    const kinds = [
+      ['shown', '보이는 것', pickedNow.filter((s) => !s.hidden).length],
+      ['hidden', '숨김', pickedNow.filter((s) => s.hidden).length],
+      ['marked', '체크', pickedNow.filter((s) => s.markedAt).length],
+      ['timer', '타이머', pickedNow.filter((s) => s.hideAt).length],
+      ['pinned', '대표', pickedNow.filter((s) => s.pinnedAt).length],
+    ].filter((k) => k[2] > 0);
+    $('selKinds').innerHTML = pickedNow.length ? '<span>' + (kinds.some((k) => k[2] < pickedNow.length) ? '누르면 그것만 선택으로 남겨요' : '선택한 상품') + '</span>' +
+      kinds.map((k) => '<button type="button" class="dd-kind" data-kind="' + k[0] + '"' + (k[2] === pickedNow.length ? ' disabled' : '') + '>' + k[1] + '<b>' + k[2] + '</b></button>').join('') : '';
     const nHide = pickedNow.filter((s) => !s.hidden).length;
     const nShow = pickedNow.length - nHide;
     $('selHide').disabled = !nHide;
@@ -676,6 +686,18 @@
   }
   $('selMark').addEventListener('click', () => setMarked(true));
   $('selUnmark').addEventListener('click', () => setMarked(false));
+
+  // keep only one kind of the selected stories selected
+  $('selKinds').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kind]');
+    if (!b || b.disabled) return;
+    const test = { shown: (s) => !s.hidden, hidden: (s) => s.hidden, marked: (s) => s.markedAt, timer: (s) => s.hideAt, pinned: (s) => s.pinnedAt }[b.dataset.kind];
+    stories.forEach((s) => { if (sel.has(s.id) && !test(s)) sel.delete(s.id); });
+    armedBulk = false;
+    savePack = null;
+    render();
+    say(b.firstChild.textContent + ' ' + sel.size + '개만 남겼어요');
+  });
 
   // hide or show everything selected in one go
   async function setHidden(hidden) {
