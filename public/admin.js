@@ -13,6 +13,8 @@
   let stories = [];
   // the photos last uploaded together, slot by slot in picked order (see /api/admin/batch)
   let batch = null;
+  // story id -> how many stories share its product link (only when two or more do)
+  let dupSize = {};
   // set while photos are being sent: { at, total }
   let uploading = null;
   // the link text last saved in order, so its count is not compared again with what is left
@@ -86,7 +88,21 @@
     return d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
+  // Stories that carry the same product link are the same item posted more than once.
+  // dupGroups(): link -> the stories that share it (only links used by two or more), in upload order.
+  const linkKey = (s) => (s.link || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+  function dupGroups() {
+    const by = {};
+    stories.forEach((s) => { const k = linkKey(s); if (k) (by[k] = by[k] || []).push(s); });
+    Object.keys(by).forEach((k) => { if (by[k].length < 2) delete by[k]; });
+    return by;
+  }
   function byStatus() {
+    if (filter === 'dup') {
+      // same-link stories side by side, the sets in the order their first story was uploaded
+      const g = dupGroups();
+      return Object.keys(g).sort((a, b) => stories.indexOf(g[a][0]) - stories.indexOf(g[b][0])).reduce((out, k) => out.concat(g[k]), []);
+    }
     if (filter === 'check') return stories.filter((s) => !s.hidden && (!s.sure || s.status === 'failed'));
     if (filter === 'nolink') return stories.filter((s) => !s.hidden && !s.link && s.status !== 'pending');
     if (filter === 'hidden') return stories.filter((s) => s.hidden);
@@ -141,6 +157,11 @@
     $('cntHidden').textContent = stories.filter((s) => s.hidden).length;
     $('cntBad').textContent = stories.filter(badLink).length;
     $('badTab').hidden = !stories.some(badLink) && filter !== 'badlink';
+    const dups = dupGroups();
+    dupSize = {};
+    let nDup = 0;
+    Object.keys(dups).forEach((k, i) => { dups[k].forEach((s) => { dupSize[s.id] = dups[k].length; nDup += 1; }); });
+    $('cntDup').textContent = nDup;
     $('cntMark').textContent = stories.filter((s) => s.markedAt).length;
     $('cntPin').textContent = stories.filter((s) => s.pinnedAt).length;
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
@@ -161,6 +182,7 @@
   // still needs doing. Tapping a picture opens it with the form that manages it.
   function tileHTML(s) {
     let tags = '';
+    if (dupSize[s.id]) tags += '<i class="t-dup">중복 ' + dupSize[s.id] + '개</i>';
     if (s.markedAt) tags += '<i class="t-mark">☑ 체크</i>';
     if (s.pinnedAt) tags += '<i class="t-pin">★</i>';
     if (s.hidden) tags += '<i class="t-dim">숨김</i>';
