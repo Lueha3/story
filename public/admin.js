@@ -41,6 +41,27 @@
     setTimeout(() => { if (img.isConnected) img.src = src + '?r=' + (n + 1); }, 800 * (n + 1) * (n + 1));
   }, true);
 
+  // light / dark switch, shared with the site (the same choice is remembered for both)
+  (function () {
+    const btn = $('themeBtn');
+    const isDark = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      if (t) return t === 'dark';
+      return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    };
+    const draw = () => {
+      btn.classList.toggle('is-dark', isDark());
+      btn.setAttribute('aria-label', isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기');
+    };
+    draw();
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('honey-theme', next); } catch (e) { /* storage blocked */ }
+      draw();
+    });
+  })();
+
   const toast = $('toast');
   let toastTimer = 0;
   function say(msg) {
