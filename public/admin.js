@@ -164,7 +164,12 @@
     const note = !s.sure || s.status === 'failed' ? (s.reason || '') + (s.altCategory ? ' (' + LABEL[s.altCategory] + '일 수도 있어요)' : '') : '';
     return '<div class="reg-row' + (s.hidden ? ' is-hidden' : '') + '" data-id="' + esc(s.id) + '">' +
       '<div class="edit-pic"><a class="card" href="' + esc(s.imageUrl) + '" target="_blank" rel="noopener" aria-label="사진 크게 보기"><img src="' + esc(s.imageUrl) + '" alt="스토리 이미지">' + thumbMarks(s) + '</a></div>' +
-      '<div class="reg-b"><div class="reg-n"><b>' + esc(s.itemName || '이름 없음') + '</b>' + badge + '</div>' +
+      '<div class="reg-b"><div class="row edit-top">' +
+      '<button type="button" class="pill" data-act="photo"><span>사진 수정</span></button>' +
+      '<button type="button" class="pill" data-act="save"><span>' + (savePack && savePack.key === s.id ? '준비됐어요. 한 번 더 누르면 저장' : '원본 사진 저장') + '</span></button>' +
+      '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
+      '</div>' +
+      '<div class="reg-n"><b>' + esc(s.itemName || '이름 없음') + '</b>' + badge + '</div>' +
       '<span class="reg-m">' + when(s.takenAt) + (s.priceText ? ' · ' + esc(s.priceText) : '') + '</span>' +
       (lastPer ? '<span class="reg-stat">30일 조회 ' + ((lastPer[s.id] || {}).views || 0) + ' · 클릭 ' + ((lastPer[s.id] || {}).clicks || 0) + '</span>' : '') +
       (note ? '<span class="rule">' + esc(note) + '</span>' : '') +
@@ -194,9 +199,6 @@
       '</div>' +
       fixHTML(s) +
       '<div class="row edit-acts">' +
-      '<button type="button" class="pill" data-act="photo"><span>사진 수정</span></button>' +
-      '<button type="button" class="pill" data-act="save"><span>' + (savePack && savePack.key === s.id ? '준비됐어요. 한 번 더 누르면 저장' : '원본 사진 저장') + '</span></button>' +
-      '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
       '<button type="button" class="pill danger" data-act="delete"><span>' + (armedDelete === s.id ? '한 번 더 누르면 삭제' : '삭제') + '</span></button>' +
       '</div></div></div>';
   }

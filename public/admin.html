@@ -285,6 +285,11 @@ body.admin .app { max-width: 1320px; }
   .edit .mk-btn { flex: none; }
   .edit .mk-btn > span { padding: 0 7px; font-size: 12px; letter-spacing: -0.02em; }
 }
+/* picture actions sit right under the picture, above the name */
+.edit-top { gap: 0 6px; margin-bottom: 6px; }
+.edit-top .pill > span { height: 32px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 640px) { .edit-top { justify-content: center; margin-top: -4px; } }
+.edit-acts { justify-content: flex-end; }
 </style>
 </head>
 <body class="admin">
@@ -470,6 +475,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796630044"></script>
+<script src="/admin.js?v=1796630352"></script>
 </body>
 </html>
