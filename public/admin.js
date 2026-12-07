@@ -190,6 +190,7 @@
       '</div>' +
       fixHTML(s) +
       '<div class="row edit-acts">' +
+      '<button type="button" class="pill" data-act="save"><span>' + (savePack && savePack.key === s.id ? '준비됐어요. 한 번 더 누르면 저장' : '원본 사진 저장') + '</span></button>' +
       '<button type="button" class="pill" data-act="hide"><span>' + (s.hidden ? '다시 보이기' : '숨기기') + '</span></button>' +
       '<button type="button" class="pill danger" data-act="delete"><span>' + (armedDelete === s.id ? '한 번 더 누르면 삭제' : '삭제') + '</span></button>' +
       '</div></div></div>';
@@ -381,6 +382,8 @@
     $('selHide').querySelector('span').textContent = nHide ? '선택 숨기기 (' + nHide + ')' : '선택 숨기기';
     $('selShow').disabled = !nShow;
     $('selShow').querySelector('span').textContent = nShow ? '선택 보이기 (' + nShow + ')' : '선택 보이기';
+    $('selSave').disabled = !sel.size;
+    $('selSave').querySelector('span').textContent = !sel.size ? '선택 사진 저장' : (savePack && savePack.key === 'sel:' + pickedNow.map((s) => s.id).join(',') ? '준비됐어요. 한 번 더 누르면 저장' : '선택 사진 저장 (' + sel.size + ')');
     $('selDelete').disabled = !sel.size;
     $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
   }
@@ -514,6 +517,75 @@
     render();
     say(allOn ? '그 날짜의 선택을 풀었어요' : list.length + '개를 선택했어요');
   });
+  // ---- saving pictures to the phone or computer ----
+  // The picture as it was uploaded (before the link sticker was painted out) when it is still kept,
+  // otherwise the picture the site shows. On a phone the share sheet opens ("이미지 저장" puts them in
+  // Photos); elsewhere the files are downloaded. A phone only opens the share sheet right after a tap, so
+  // when getting the pictures took too long the button asks for one more tap.
+  let savePack = null;
+  function originalUrl(s) {
+    return s.imageHash && s.imageUrl.indexOf('/api/image/') === 0 ? '/api/image/' + s.id + '-' + s.imageHash.slice(0, 12) + '.jpg' : s.imageUrl;
+  }
+  async function fetchPhoto(s, n) {
+    let res = await fetch(originalUrl(s)).catch(() => null);
+    if (!res || !res.ok) res = await fetch(s.imageUrl);
+    if (!res.ok) throw new Error('사진을 가져오지 못했어요 (' + (s.itemName || s.id) + ')');
+    const blob = await res.blob();
+    const ext = /png/.test(blob.type) ? 'png' : /webp/.test(blob.type) ? 'webp' : 'jpg';
+    const name = (n ? (n < 10 ? '0' + n : n) + '_' : '') + (s.itemName || '스토리').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) + '.' + ext;
+    return new File([blob], name, { type: blob.type || 'image/jpeg' });
+  }
+  // returns a message to show, or '' when the user has to tap once more
+  async function savePhotos(list, key) {
+    let files = savePack && savePack.key === key ? savePack.files : null;
+    if (!files) {
+      files = [];
+      for (let i = 0; i < list.length; i += 1) {
+        if (list.length > 1) say('사진을 준비하는 중이에요 (' + (i + 1) + ' / ' + list.length + ')');
+        files.push(await fetchPhoto(list[i], list.length > 1 ? i + 1 : 0));
+      }
+    }
+    if (navigator.canShare && navigator.canShare({ files: files })) {
+      try {
+        await navigator.share({ files: files });
+        savePack = null;
+        return files.length + '장을 내보냈어요';
+      } catch (err) {
+        if (err && err.name === 'AbortError') { savePack = null; return '저장을 취소했어요'; }
+        // the tap is too long ago for the phone: keep the pictures and ask for one more tap
+        savePack = { key: key, files: files };
+        return '';
+      }
+    }
+    savePack = null;
+    files.forEach((f, i) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(f);
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+      }, i * 250);
+    });
+    return files.length + '장을 저장했어요';
+  }
+  $('selSave').addEventListener('click', async () => {
+    const list = stories.filter((s) => sel.has(s.id));
+    if (!list.length) return;
+    if (list.length > 40) { say('한 번에 40장까지 저장할 수 있어요. 나눠서 골라주세요.'); return; }
+    const key = 'sel:' + list.map((s) => s.id).join(',');
+    $('selSave').disabled = true;
+    try {
+      const done = await savePhotos(list, key);
+      if (done) say(done);
+    } catch (err) {
+      say(err.message);
+    }
+    drawSelBar();
+  });
+
   // hide or show everything selected in one go
   async function setHidden(hidden) {
     const ids = stories.filter((s) => sel.has(s.id) && Boolean(s.hidden) !== hidden).map((s) => s.id);
@@ -939,6 +1011,13 @@
       if (fix) { await applyFix(s, fix.dataset.fix); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
+      if (act.dataset.act === 'save') {
+        act.disabled = true;
+        const done = await savePhotos([s], s.id);
+        drawEdit();
+        if (done) say(done);
+        return;
+      }
       if (act.dataset.act === 'link') {
         await update(s, { link: row.querySelector('input').value.trim() || null });
         render();
