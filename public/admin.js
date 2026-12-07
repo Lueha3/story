@@ -402,24 +402,27 @@
     $('selAll').querySelector('span').textContent = sel.size && sel.size === ids.size ? '전체 선택 풀기' : '전체 선택 (' + ids.size + ')';
     drawDays();
     $('selTimer').disabled = !sel.size;
+    $('selActLabel').textContent = sel.size ? '선택한 ' + sel.size + '개' : '선택한 상품';
+    $('selActBox').classList.toggle('is-off', !sel.size);
+    if (!sel.size) $('selActBox').open = false;
     // each button counts what it would change: shown stories to hide, hidden ones to show
     const pickedNow = stories.filter((s) => sel.has(s.id));
     const nHide = pickedNow.filter((s) => !s.hidden).length;
     const nShow = pickedNow.length - nHide;
     $('selHide').disabled = !nHide;
-    $('selHide').querySelector('span').textContent = nHide ? '선택 숨기기 (' + nHide + ')' : '선택 숨기기';
+    $('selHide').querySelector('span').textContent = '숨기기 (' + nHide + ')';
     $('selShow').disabled = !nShow;
-    $('selShow').querySelector('span').textContent = nShow ? '선택 보이기 (' + nShow + ')' : '선택 보이기';
+    $('selShow').querySelector('span').textContent = '다시 보이기 (' + nShow + ')';
     const nMark = pickedNow.filter((s) => !s.markedAt).length;
     const nUnmark = pickedNow.length - nMark;
     $('selMark').disabled = !nMark;
-    $('selMark').querySelector('span').textContent = nMark ? '선택 체크 (' + nMark + ')' : '선택 체크';
+    $('selMark').querySelector('span').textContent = '체크 (' + nMark + ')';
     $('selUnmark').disabled = !nUnmark;
-    $('selUnmark').querySelector('span').textContent = nUnmark ? '체크 풀기 (' + nUnmark + ')' : '체크 풀기';
+    $('selUnmark').querySelector('span').textContent = '체크 풀기 (' + nUnmark + ')';
     $('selSave').disabled = !sel.size;
-    $('selSave').querySelector('span').textContent = !sel.size ? '선택 사진 저장' : (savePack && savePack.key === 'sel:' + pickedNow.map((s) => s.id).join(',') ? '준비됐어요. 한 번 더 누르면 저장' : '선택 사진 저장 (' + sel.size + ')');
+    $('selSave').querySelector('span').textContent = savePack && savePack.key === 'sel:' + pickedNow.map((s) => s.id).join(',') ? '준비됐어요. 한 번 더 누르면 저장' : '사진 저장 (' + sel.size + ')';
     $('selDelete').disabled = !sel.size;
-    $('selDelete').querySelector('span').textContent = !sel.size ? '선택 삭제' : (armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '선택 삭제 (' + sel.size + ')');
+    $('selDelete').querySelector('span').textContent = armedBulk ? '한 번 더 누르면 ' + sel.size + '개 삭제' : '삭제 (' + sel.size + ')';
   }
   // In select mode, dragging across the pictures selects them in a run, like the Photos app: start the
   // drag sideways, then move anywhere. Starting on an unselected picture selects what you pass over;
@@ -523,7 +526,7 @@
     return k.getUTCFullYear() + '-' + (k.getUTCMonth() + 1) + '-' + k.getUTCDate();
   }
   function drawDays() {
-    if (!selecting) { $('selDays').innerHTML = ''; return; }
+    if (!selecting) { $('selDays').innerHTML = ''; $('selDaysBox').open = false; return; }
     const days = [];
     const count = {};
     const on = {};
@@ -535,12 +538,27 @@
     });
     days.sort((x, y) => y[1] - x[1]);
     const week = ['일', '월', '화', '수', '목', '금', '토'];
-    $('selDays').innerHTML = (days.length ? '<b>올린 날짜</b>' : '') + days.map((x) => {
+    const picked = days.filter((x) => on[x[0]] === count[x[0]]).length;
+    $('selDaysLabel').textContent = picked ? '올린 날짜 ' + picked + '개' : '올린 날짜';
+    $('selDays').innerHTML = days.length ? days.map((x) => {
       const p = x[0].split('-');
       const wd = week[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()];
-      return '<button type="button" class="pill chip" data-day="' + x[0] + '" aria-pressed="' + (on[x[0]] === count[x[0]]) + '"><span>' + p[1] + '/' + p[2] + ' ' + wd + '<small>' + count[x[0]] + '</small></span></button>';
-    }).join('');
+      const all = on[x[0]] === count[x[0]];
+      return '<button type="button" class="dd-item" data-day="' + x[0] + '" aria-pressed="' + all + '"><i aria-hidden="true">' + (all ? '✓' : '') + '</i>' + p[1] + '/' + p[2] + ' ' + wd + '<small>' + count[x[0]] + '개</small></button>';
+    }).join('') : '<p class="dd-empty">여기에는 상품이 없어요.</p>';
   }
+  // the list closes when something outside it is tapped
+  // (a tapped row that was redrawn is no longer in the page: that tap was inside)
+  document.addEventListener('click', (e) => {
+    if (!e.target.isConnected) return;
+    ['selDaysBox', 'selActBox'].forEach((id) => { if ($(id).open && !e.target.closest('#' + id)) $(id).open = false; });
+  });
+  // only one of the two lists is open at a time
+  ['selDaysBox', 'selActBox'].forEach((id) => $(id).addEventListener('toggle', () => {
+    if ($(id).open) $(id === 'selDaysBox' ? 'selActBox' : 'selDaysBox').open = false;
+    // keep the list inside the screen: open it toward the side that has room
+    if ($(id).open) $(id).classList.toggle('to-left', $(id).getBoundingClientRect().left + 260 > window.innerWidth);
+  }));
   $('selDays').addEventListener('click', (e) => {
     const b = e.target.closest('[data-day]');
     if (!b) return;
@@ -649,6 +667,7 @@
     try {
       const d = await api('/api/admin/stories/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, marked: marked }) });
       await reload();
+      $('selActBox').open = false;
       say(marked ? d.saved + '개를 체크했어요' : d.saved + '개의 체크를 풀었어요');
     } catch (err) {
       say(err.message);
@@ -667,6 +686,7 @@
     try {
       const d = await api('/api/admin/stories/hide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, hidden: hidden }) });
       await reload();
+      $('selActBox').open = false;
       say(hidden ? d.saved + '개를 사이트에서 숨겼어요' : d.saved + '개를 다시 보이게 했어요');
     } catch (err) {
       say(err.message);
@@ -690,6 +710,7 @@
       });
       stories.forEach((s) => { if (sel.has(s.id)) s.hideAt = d.hideAt; });
       render();
+      $('selActBox').open = false;
       say(d.hideAt ? d.saved + '개에 타이머를 걸었어요. ' + endLabel(d.hideAt) + '에 자동으로 숨겨져요' : d.saved + '개의 타이머를 껐어요');
     } catch (err) {
       say(err.message);
