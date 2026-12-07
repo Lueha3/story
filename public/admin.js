@@ -180,9 +180,9 @@
       '<h3>표시</h3><div class="reg-mk" role="group" aria-label="사진 위 표시">' +
       '<button type="button" class="mk-btn" data-mk="pin" aria-pressed="' + Boolean(s.pinnedAt) + '"><span>★ 대표 ' + stories.filter((x) => x.pinnedAt && x.category === s.category).length + '/9</span></button>' +
       '<button type="button" class="mk-btn" data-mk="sale" aria-pressed="' + Boolean(s.timeSale) + '"><span>타임세일</span></button>' +
-      '<button type="button" class="mk-btn" data-mk="mark" aria-pressed="' + Boolean(s.markedAt) + '"><span>☑ 체크</span></button>' +
       '<button type="button" class="mk-btn" data-mk="soldout" aria-pressed="' + (s.saleState === 'soldout') + '"><span>품절</span></button>' +
       '<button type="button" class="mk-btn" data-mk="expired" aria-pressed="' + (s.saleState === 'expired') + '"><span>기간만료</span></button>' +
+      '<button type="button" class="mk-btn" data-mk="mark" aria-pressed="' + Boolean(s.markedAt) + '"><span>☑ 체크</span></button>' +
       '</div>' +
       '<h3>타이머</h3><div class="reg-timer"><select id="editTimer" data-timer aria-label="타이머: 이 시각에 자동으로 숨기기">' +
       (function () {
