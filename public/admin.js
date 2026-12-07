@@ -24,7 +24,15 @@
   let filter = 'all';
   // category and order for the list; upload order (oldest first) is the default, as link pairing needs it
   let catFilter = 'all';
-  let newestFirst = false;
+  // 'old' = upload order, 'new' = newest first, 'price' = cheapest first
+  let sortMode = 'old';
+  // The price to sort by, read from the text on the story ("35% 199,800원", "65,340원 할인 128,690원"):
+  // amounts called a discount ("…원 할인") are left out, and the lowest amount left is the price to pay.
+  function priceOf(s) {
+    const t = (s.priceText || '').replace(/\d[\d,]*\s*원\s*할인/g, ' ');
+    const nums = (t.match(/\d[\d,]*(?=\s*원)/g) || []).map((x) => Number(x.replace(/,/g, ''))).filter((n) => n >= 1000);
+    return nums.length ? Math.min.apply(null, nums) : Infinity;
+  }
   let armedDelete = null;
   let selecting = false;
   const sel = new Set();
@@ -113,7 +121,10 @@
   }
   function visible() {
     const l = byStatus().filter((s) => catFilter === 'all' || s.category === catFilter);
-    return newestFirst ? l.slice().reverse() : l;
+    if (sortMode === 'new') return l.slice().reverse();
+    // cheapest first; stories with no readable price go last, in their usual order
+    if (sortMode === 'price') return l.map((s, i) => [priceOf(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+    return l;
   }
   function drawCats() {
     const base = byStatus();
@@ -121,7 +132,7 @@
       const n = c[0] === 'all' ? base.length : base.filter((s) => s.category === c[0]).length;
       return '<button type="button" class="pill chip" data-cf="' + c[0] + '" aria-pressed="' + (catFilter === c[0]) + '"><span>' + c[1] + '<small>' + n + '</small></span></button>';
     }).join('');
-    $('admOrderLabel').textContent = newestFirst ? '최신순' : '올린 순서';
+    $('admOrderLabel').textContent = sortMode === 'new' ? '최신순' : sortMode === 'price' ? '가격 낮은 순' : '올린 순서';
   }
 
   // "오늘 자정 마감": which Korea-time midnight the timer points at
@@ -196,7 +207,8 @@
       ' aria-label="' + esc((s.itemName || '이름 없음') + (selecting ? ' 선택' : ' 관리하기')) + '">' +
       '<div class="card"><img src="' + esc(s.imageUrl) + '" alt="" loading="lazy" decoding="async">' + thumbMarks(s) +
       (tags ? '<span class="a-tags">' + tags + '</span>' : '') + (selecting ? '<span class="a-chk" aria-hidden="true">' + (on ? '✓' : '') + '</span>' : '') + '</div>' +
-      '<span class="a-name">' + esc(s.itemName || '이름 없음') + '</span></button>';
+      // while sorting by price, the price read from the story leads the name so the order can be checked
+      '<span class="a-name">' + (sortMode === 'price' ? '<b>' + (priceOf(s) === Infinity ? '가격 모름' : priceOf(s).toLocaleString('ko-KR') + '원') + '</b> ' : '') + esc(s.itemName || '이름 없음') + '</span></button>';
   }
 
   function formHTML(s) {
@@ -860,9 +872,9 @@
     render();
   });
   $('admOrder').addEventListener('click', () => {
-    newestFirst = !newestFirst;
+    sortMode = sortMode === 'old' ? 'new' : sortMode === 'new' ? 'price' : 'old';
     render();
-    say(newestFirst ? '최신순으로 바꿨어요' : '올린 순서(오래된 것부터)로 바꿨어요');
+    say(sortMode === 'new' ? '최신순으로 바꿨어요' : sortMode === 'price' ? '가격이 낮은 것부터 보여줘요' : '올린 순서(오래된 것부터)로 바꿨어요');
   });
 
   // ---- many links at once ----
