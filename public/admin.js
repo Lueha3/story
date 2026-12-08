@@ -958,7 +958,7 @@
     else if (links.length < need) h += ' <span class="off">(사진이 ' + (need - links.length) + '장 더 많아요)</span>';
     else h += ' (딱 맞아요)';
     if (bad) h += ' <span class="off">· 큐레이터 링크가 아닌 것 ' + bad + '개</span>';
-    if (uploading) h += '<br>사진을 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라가면 \'순서대로 올리기\'를 누르세요.';
+    if (uploading) h += '<br>사진을 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라가면 \'올리기\'를 누르세요.';
     $('bulkCount').innerHTML = h;
   }
   $('bulkText').addEventListener('input', () => { armedOrder = ''; drawLinkCount(); });
@@ -988,7 +988,7 @@
     if (links.length !== t.list.length && armedOrder !== text) {
       armedOrder = text;
       bulkPairs = [];
-      renderBulk('아직 넣지 않았어요. 링크는 ' + links.length + '개인데 ' + what + '은 ' + t.list.length + '장이에요. 개수가 다르면 중간부터 한 칸씩 밀릴 수 있어요.\n링크 목록을 확인해서 개수를 맞춰주세요. 그래도 앞에서부터 ' + Math.min(links.length, t.list.length) + '개만 넣으려면 \'순서대로 올리기\'를 한 번 더 누르세요.');
+      renderBulk('아직 넣지 않았어요. 링크는 ' + links.length + '개인데 ' + what + '은 ' + t.list.length + '장이에요. 개수가 다르면 중간부터 한 칸씩 밀릴 수 있어요.\n링크 목록을 확인해서 개수를 맞춰주세요. 그래도 앞에서부터 ' + Math.min(links.length, t.list.length) + '개만 넣으려면 \'올리기\'를 한 번 더 누르세요.');
       return;
     }
     armedOrder = '';
@@ -1018,7 +1018,7 @@
       if (links.length > t.list.length) msg += ' 뒤쪽 링크 ' + (links.length - t.list.length) + '개는 넣을 사진이 없어서 넣지 않았어요.';
       if (links.length < t.list.length) msg += ' 뒤쪽 사진 ' + (t.list.length - links.length) + '장은 링크가 없어요.';
       renderBulk(msg);
-      $('bulkUndo').querySelector('span').textContent = '방금 넣은 ' + pairs.length + '개 취소';
+      $('bulkUndo').querySelector('span').textContent = pairs.length + '개 취소';
       $('bulkUndo').hidden = false;
       await reload();
     } catch (err) {
