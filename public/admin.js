@@ -129,12 +129,9 @@
     drawCheckBtn();
   }
   function drawCheckBtn() {
-    const b = $('musinsaBtn');
-    if (!b) return;
-    b.disabled = Boolean(checking);
-    if (checking !== 'all') b.querySelector('b').textContent = '무신사 가격 확인';
-    const times = Object.keys(checks).map((k) => Date.parse(checks[k].checkedAt)).filter(Boolean);
-    $('musinsaAt').textContent = times.length ? '마지막 확인 ' + ago(new Date(Math.max.apply(null, times)).toISOString()) : '';
+    // No button: the app's server is turned away by Musinsa, so prices are read elsewhere and saved here.
+    const times = Object.keys(checks).filter((k) => !checks[k].error).map((k) => Date.parse(checks[k].checkedAt)).filter(Boolean);
+    $('musinsaAt').textContent = times.length ? '무신사 가격 마지막 확인 ' + ago(new Date(Math.max.apply(null, times)).toISOString()) : '';
   }
   let armedDelete = null;
   let selecting = false;
@@ -976,7 +973,6 @@
     if (e.key === 'Enter') { token = $('token').value.trim(); login(); }
   });
 
-  $('musinsaBtn').addEventListener('click', () => runCheck(null));
   document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; catFilter = 'all'; render(); }));
   $('catRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cf]');
