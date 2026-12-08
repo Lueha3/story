@@ -1662,6 +1662,162 @@
     reload().catch((err) => say(err.message));
   }
 
+  // ---- 수정본 섞어 올리기 ----
+  // Photos that may be new stories or edited versions of stories already here. The AI reads each one and
+  // sorts it: 수정본 (the old story keeps everything and gets the new picture and price), 새 스토리 (uploaded
+  // as usual), or 건너뛰기 (already here). The owner fixes any row, then 확인 does it all.
+  let revItems = [];
+  let revRun = 0;
+  let revPhase = 'read'; // read | ready | busy | done
+  const REV_KIND = { rev: '수정본 · 예전 스토리에 사진만 바꿔요', new: '새 스토리 · 새로 올려요', skip: '건너뛰기 · 이미 있는 사진이에요' };
+  $('revBtn').addEventListener('click', () => { $('revFiles').value = ''; $('revFiles').click(); });
+  $('revFiles').addEventListener('change', () => {
+    const files = Array.prototype.slice.call($('revFiles').files || []);
+    if (files.length) openRev(files);
+  });
+  function closeRev() {
+    revRun += 1;
+    revItems.forEach((it) => URL.revokeObjectURL(it.url));
+    revItems = [];
+    $('rev').hidden = true;
+    document.body.style.overflow = '';
+  }
+  $('revClose').addEventListener('click', closeRev);
+  async function openRev(files) {
+    const run = ++revRun;
+    revPhase = 'read';
+    revItems = files.map((f) => ({ file: f, url: URL.createObjectURL(f), small: null, guess: null, error: '', choice: null, note: '', done: '', prev: null }));
+    $('rev').hidden = false;
+    document.body.style.overflow = 'hidden';
+    drawRev();
+    for (let i = 0; i < revItems.length; i += 1) {
+      const it = revItems[i];
+      try {
+        it.small = await shrink(it.file);
+        if (it.small.size > 4.3 * 1024 * 1024) throw new Error('이 브라우저에서 사진을 줄이지 못했어요. 아이폰 Safari에서 해 주세요.');
+        const fd = new FormData();
+        fd.append('file', it.small, 'photo.jpg');
+        const d = await api('/api/admin/revise', { method: 'POST', body: fd });
+        if (run !== revRun) return;
+        it.guess = d.guess;
+        const g = d.guess;
+        const taken = g.kind === 'rev' && revItems.some((o, j) => j < i && o.choice === 'rev' && o.guess && o.guess.storyId === g.storyId);
+        if (taken) it.note = '앞의 사진도 같은 스토리의 수정본으로 읽혔어요. 둘 중 하나만 고르세요.';
+        else if (g.kind === 'rev' && !stories.some((s) => s.id === g.storyId)) it.note = '짝지은 스토리를 목록에서 찾지 못했어요.';
+        if (g.sure && !it.note) it.choice = g.kind === 'same' ? 'skip' : g.kind;
+      } catch (err) {
+        if (run !== revRun) return;
+        it.error = err.message;
+        it.choice = 'skip';
+      }
+      drawRev();
+    }
+    if (run === revRun) { revPhase = 'ready'; drawRev(); }
+  }
+  function revPic(url, label) {
+    return url ? '<div class="rv-pic"><img src="' + esc(url) + '" alt=""><em>' + label + '</em></div>' : '<div class="rv-pic rv-empty">맞는 예전 스토리 없음</div>';
+  }
+  function drawRev() {
+    const read = revItems.filter((it) => it.guess || it.error).length;
+    const open = revItems.filter((it) => !it.choice).length;
+    const c = (k) => revItems.filter((it) => it.choice === k).length;
+    $('revTitle').textContent = revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '수정본 섞어 올리기';
+    const go = $('revGo');
+    go.disabled = revPhase !== 'ready' || open > 0 || !(c('rev') + c('new'));
+    go.querySelector('span').textContent = revPhase === 'done' ? '완료' : '확인';
+    if (revPhase === 'done') go.disabled = false;
+    let msg = '';
+    if (revPhase === 'read') msg = 'AI가 사진마다 예전 스토리와 비교하고 있어요. 한 장에 10~20초쯤 걸려요. 화면을 닫지 마세요.';
+    else if (revPhase === 'ready') msg = open ? '주황색 \'확인 필요\' ' + open + '장을 먼저 골라 주세요.' : '바꾸기 ' + c('rev') + ' · 새로 올리기 ' + c('new') + ' · 건너뛰기 ' + c('skip') + '. 맞으면 확인을 누르세요.';
+    else if (revPhase === 'busy') msg = '처리하는 중이에요.';
+    else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장은 등록 화면에서 올라가고 있어요. 링크는 평소처럼 올린 순서대로 넣으면 돼요.' : '');
+    $('revMsg').textContent = msg;
+    $('revList').innerHTML = revItems.map((it, i) => {
+      const g = it.guess;
+      const old = g && g.storyId ? stories.find((s) => s.id === g.storyId) : null;
+      const name = (g && g.itemName) || (old && old.itemName) || it.file.name;
+      let head;
+      if (!g && !it.error) head = '<div class="rv-k">읽는 중…</div>';
+      else if (it.error) head = '<div class="rv-k warn">읽지 못했어요</div><div class="rv-r">' + esc(it.error) + '</div>';
+      else head = '<div class="rv-k' + (it.choice ? '' : ' warn') + '">' + (it.choice ? REV_KIND[it.choice] : '확인 필요') + '</div>' +
+        '<div class="rv-r">' + esc(it.note || g.reason) + '</div>' +
+        (old && g.priceText && g.priceText !== old.priceText ? '<div class="rv-r">가격 문구: ' + esc(old.priceText || '없음') + ' → ' + esc(g.priceText) + '</div>' : '');
+      let foot = '';
+      if (it.done === 'replaced') foot = '<div class="rv-done"><span>새 사진으로 바꿨어요</span><button type="button" data-undo="' + i + '">되돌리기</button></div>';
+      else if (it.done === 'undone') foot = '<div class="rv-done"><span>원래 사진으로 돌렸어요</span></div>';
+      else if (it.done === 'failed') foot = '<div class="rv-done"><span>' + esc(it.error) + '</span></div>';
+      else if (it.done === 'queued') foot = '<div class="rv-done"><span>새 스토리로 올려요</span></div>';
+      else if (revPhase !== 'done' && (g || it.error)) {
+        const opts = [];
+        if (old) opts.push(['rev', '수정본으로 바꾸기']);
+        opts.push(['new', '새 스토리'], ['skip', '건너뛰기']);
+        foot = '<div class="rv-b">' + opts.map((o) => '<button type="button" data-rv="' + i + '" data-k="' + o[0] + '" aria-pressed="' + (it.choice === o[0]) + '"' + (revPhase === 'busy' ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+      }
+      return '<div class="rv' + (it.choice === 'skip' ? ' is-skip' : '') + '"><div class="rv-pair">' + revPic(old && old.imageUrl, '예전') + '<span class="rv-ar">→</span>' + revPic(it.url, '고른 사진') + '</div>' +
+        '<div class="rv-n">' + esc(name) + '</div>' + head + foot + '</div>';
+    }).join('');
+  }
+  $('revList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.rv) {
+      const it = revItems[Number(b.dataset.rv)];
+      // one story takes one new picture: picking it here frees it from any other row
+      if (b.dataset.k === 'rev') revItems.forEach((o) => { if (o !== it && o.choice === 'rev' && o.guess && it.guess && o.guess.storyId === it.guess.storyId) o.choice = null; });
+      it.choice = b.dataset.k;
+      it.note = '';
+      drawRev();
+      return;
+    }
+    if (b.dataset.undo) {
+      const it = revItems[Number(b.dataset.undo)];
+      b.disabled = true;
+      try {
+        const d = await api('/api/admin/stories/' + encodeURIComponent(it.guess.storyId) + '/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restore: it.prev }) });
+        const s = stories.find((x) => x.id === it.guess.storyId);
+        if (s) Object.assign(s, d.story);
+        it.done = 'undone';
+        render();
+      } catch (err) {
+        say(err.message);
+      }
+      drawRev();
+    }
+  });
+  $('revGo').addEventListener('click', async () => {
+    if (revPhase === 'done') { closeRev(); return; }
+    revPhase = 'busy';
+    drawRev();
+    let ok = 0;
+    for (const it of revItems) {
+      if (it.choice !== 'rev') continue;
+      const s = stories.find((x) => x.id === it.guess.storyId);
+      if (!s) { it.done = 'failed'; it.error = '스토리를 찾지 못했어요.'; continue; }
+      it.prev = { imageUrl: s.imageUrl, imageHash: s.imageHash, linkBox: s.linkBox, priceText: s.priceText };
+      try {
+        const fd = new FormData();
+        fd.append('file', it.small, 'photo.jpg');
+        if (it.guess.priceText) fd.append('priceText', it.guess.priceText);
+        const d = await api('/api/admin/stories/' + encodeURIComponent(s.id) + '/image', { method: 'POST', body: fd });
+        Object.assign(s, d.story);
+        it.done = 'replaced';
+        ok += 1;
+      } catch (err) {
+        it.done = 'failed';
+        it.error = '바꾸지 못했어요. ' + err.message;
+      }
+      drawRev();
+    }
+    const fresh = revItems.filter((it) => it.choice === 'new');
+    fresh.forEach((it) => { it.done = 'queued'; });
+    revPhase = 'done';
+    savePack = null;
+    render();
+    drawRev();
+    if (ok) say(ok + '개 스토리의 사진을 바꿨어요');
+    if (fresh.length) uploadInOrder(fresh.map((it) => it.file));
+  });
+
   // Older stories have no saved sticker position: ask a few at a time until none are left.
   $('locate').addEventListener('click', async () => {
     const btn = $('locate');

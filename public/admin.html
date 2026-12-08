@@ -360,6 +360,25 @@ body.admin .app { max-width: 1320px; }
 /* the owner's check mark sits in the very middle of the picture */
 .a-check { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); padding: 6px 12px 5px; border-radius: 99px; background: #1f9d55; color: #ffffff; font-size: 14px; line-height: 1.2; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); pointer-events: none; }
 .a-tile.is-hidden .a-check { opacity: 1; }
+/* 수정본 섞어 올리기: one card per picked photo, old picture beside the new one */
+.rv-list { flex: 1; min-height: 0; overflow-y: auto; padding: 10px max(12px, env(safe-area-inset-left, 0px)); display: grid; gap: 10px; align-content: start; }
+.rv { background: var(--raise); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.rv.is-skip { opacity: .55; }
+.rv-pair { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; gap: 4px; max-width: 260px; }
+.rv-pic { position: relative; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: var(--line); }
+.rv-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-pic em { position: absolute; left: 6px; top: 6px; font-style: normal; font-size: 11px; background: rgba(0,0,0,.65); color: #fff; padding: 1px 7px; border-radius: 999px; }
+.rv-empty { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--fg-2); padding: 8px; }
+.rv-ar { text-align: center; color: var(--fg-2); }
+.rv-n { font-weight: 700; font-size: 14px; margin: 10px 0 2px; }
+.rv-k { font-size: 13px; font-weight: 700; }
+.rv-k.warn { color: #f0a04b; }
+.rv-r { font-size: 12px; color: var(--fg-2); margin-top: 2px; }
+.rv-b { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rv-b button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 14px; }
+.rv-b button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.rv-done { font-size: 14px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rv-done button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; }
 </style>
 <script>try { var t = localStorage.getItem('honey-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 </head>
@@ -455,6 +474,9 @@ body.admin .app { max-width: 1320px; }
           <h3><i>1</i>사진 올리기</h3>
           <input type="file" id="files" accept="image/*" multiple hidden>
           <div class="row"><button type="button" class="pill solid" id="upload"><span>올리고 자동 분류</span></button></div>
+          <input type="file" id="revFiles" accept="image/*" multiple hidden>
+          <div class="row"><button type="button" class="pill" id="revBtn"><span>수정본 섞어 올리기</span></button></div>
+          <p class="hint">수정해서 다시 올린 스토리가 섞여 있어도 돼요. AI가 예전 스토리의 수정본인지, 새 스토리인지 나눠 줘요.</p>
           <div class="row" id="locateRow" hidden><button type="button" class="pill" id="locate"><span>지난 스토리 버튼 위치 찾기</span></button></div>
           <p class="msg" id="uploadMsg"></p>
           </div>
@@ -550,6 +572,17 @@ body.admin .app { max-width: 1320px; }
     <span>옆으로 밀면 여러 장 선택<br>마지막 번호가 사이트 맨 앞</span>
   </div>
 </div>
+<div class="pick" id="rev" role="dialog" aria-modal="true" aria-label="수정본 섞어 올리기" hidden>
+  <div class="pick-h">
+    <button type="button" class="pick-x" id="revClose" aria-label="닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>
+    </button>
+    <b id="revTitle">사진을 나누는 중이에요</b>
+    <button type="button" class="pick-go" id="revGo" disabled><span>확인</span></button>
+  </div>
+  <p class="pick-msg" id="revMsg" role="status" aria-live="polite"></p>
+  <div class="rv-list" id="revList"></div>
+</div>
 <div class="edit" id="edit" tabindex="-1" role="dialog" aria-modal="true" aria-label="스토리 관리" hidden>
   <div class="edit-dim" id="editDim"></div>
   <div class="edit-p">
@@ -565,6 +598,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796716000"></script>
+<script src="/admin.js?v=1796716500"></script>
 </body>
 </html>

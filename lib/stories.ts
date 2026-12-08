@@ -307,7 +307,7 @@ async function swapForErased(store: Store, id: string, oldUrl: string, image: Bu
  * the link, the category, the name, the marks, the visit counts. The link sticker in the new picture is
  * painted out as on upload; reading the picture again never changes the saved name or category.
  */
-export async function replaceImage(id: string, original: Buffer, originalType: ImageType): Promise<Story> {
+export async function replaceImage(id: string, original: Buffer, originalType: ImageType, priceText?: string): Promise<Story> {
   const store = await getStore();
   const story = await store.getStory(id);
   if (!story) throw new Error("스토리를 찾지 못했어요.");
@@ -335,6 +335,28 @@ export async function replaceImage(id: string, original: Buffer, originalType: I
   } catch (err) {
     console.error("replaceImage: reading the new picture failed for " + id, err);
   }
-  const updated = await store.updateStory(id, { imageUrl, imageHash: hash, linkBox, stickerChecked: true });
-  return updated ?? { ...story, imageUrl, imageHash: hash, linkBox, stickerChecked: true };
+  const patch: Partial<Story> = { imageUrl, imageHash: hash, linkBox, stickerChecked: true, ...(priceText ? { priceText } : {}) };
+  const updated = await store.updateStory(id, patch);
+  return updated ?? { ...story, ...patch };
+}
+
+/**
+ * 되돌리기 after a picture was replaced: puts back the earlier picture, which is never deleted on replace.
+ * Only a picture of this same story (its own file name) is accepted.
+ */
+export async function restoreImage(id: string, prev: unknown): Promise<Story> {
+  const store = await getStore();
+  const story = await store.getStory(id);
+  if (!story) throw new Error("스토리를 찾지 못했어요.");
+  const p = (prev ?? {}) as Record<string, unknown>;
+  const imageUrl = typeof p.imageUrl === "string" ? p.imageUrl : "";
+  const imageHash = typeof p.imageHash === "string" && /^[0-9a-f]{64}$/.test(p.imageHash) ? p.imageHash : "";
+  const file = decodeURIComponent(imageUrl.split("?")[0].split("/").pop() || "");
+  if (!imageUrl || !imageHash || !file.startsWith(id + "-")) throw new Error("되돌릴 사진 정보가 맞지 않아요.");
+  const b = p.linkBox as Record<string, unknown> | null;
+  const linkBox: LinkBox | null =
+    b && ["x", "y", "w", "h"].every((k) => typeof b[k] === "number") ? { x: b.x as number, y: b.y as number, w: b.w as number, h: b.h as number } : null;
+  const patch: Partial<Story> = { imageUrl, imageHash, linkBox, ...(typeof p.priceText === "string" ? { priceText: p.priceText.slice(0, 80) } : {}) };
+  const updated = await store.updateStory(id, patch);
+  return updated ?? { ...story, ...patch };
 }
