@@ -74,10 +74,11 @@
       '<dt>정가</dt><dd>' + won(c.normalPrice) + '</dd>' +
       '<dt>할인가</dt><dd>' + (c.saleRate ? c.saleRate + '% ' : '') + won(c.salePrice) + '</dd>' +
       '<dt>쿠폰</dt><dd>' + (c.couponAmount ? won(c.couponAmount) + ' 할인' : '없음') + '</dd>' +
+      (c.coupons || []).map((k) => '<dt class="cmp-sub">' + esc(k.name) + '</dt><dd class="cmp-sub">' + (k.amount ? '-' + won(k.amount) : '') + '</dd>').join('') +
       (c.timeSale ? '<dt>행사</dt><dd>타임세일 중</dd>' : '') +
       '</dl>' +
       (c.name ? '<p class="hint">' + esc(c.name) + '</p>' : '') +
-      '<div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인 · 누구나 받는 쿠폰 기준</span></div></div>';
+      '<div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인 · ' + (c.source === 'member' ? '회원 로그인 기준' : '누구나 받는 쿠폰 기준') + '</span></div></div>';
     return h;
   }
   async function loadChecks() {

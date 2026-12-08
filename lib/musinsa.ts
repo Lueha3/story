@@ -23,6 +23,10 @@ export interface MusinsaCheck {
   error: string | null;
   /** true when Musinsa turned the request away (403/429): the run stops there instead of asking again */
   blocked?: boolean;
+  /** "member": read from a logged-in Musinsa page, so member-only coupons are counted */
+  source?: "member";
+  /** the coupons that price uses, as the page names them */
+  coupons?: { name: string; amount: number }[];
 }
 
 export type Verdict = "same" | "up" | "down" | "soldout" | "unknown" | "error";
