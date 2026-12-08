@@ -88,15 +88,21 @@
     checking = ids ? ids[0] : 'all';
     render(); drawCheckBtn();
     try {
-      // a long list goes a part at a time, so no request runs out of time
-      const list = ids || stories.filter((s) => s.link && !s.hidden).map((s) => s.id);
+      // One product at a time with a few seconds between, like a person looking them up. Products checked
+      // in the last 10 minutes are skipped, and the run stops the moment Musinsa turns a request away.
+      const fresh = (id) => { const c = checks[id]; return c && !c.error && Date.now() - Date.parse(c.checkedAt) < 10 * 60 * 1000; };
+      const list = ids || stories.filter((s) => s.link && !s.hidden && !fresh(s.id)).map((s) => s.id);
       let failed = 0;
-      for (let i = 0; i < list.length; i += 40) {
-        const r = await api('/api/admin/musinsa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: list.slice(i, i + 40) }) });
+      let blocked = false;
+      for (let i = 0; i < list.length && !blocked; i += 1) {
+        if (i) await new Promise((ok) => setTimeout(ok, 3000 + Math.random() * 3000));
+        const r = await api('/api/admin/musinsa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [list[i]] }) });
         checks = r.checks || checks;
         failed += r.failed || 0;
-        if (!ids) { $('musinsaBtn').querySelector('b').textContent = '확인 중… ' + Math.min(i + 40, list.length) + '/' + list.length; render(); }
+        blocked = Boolean(r.blocked);
+        if (!ids) { $('musinsaBtn').querySelector('b').textContent = '확인 중… ' + (i + 1) + '/' + list.length; render(); }
       }
+      if (blocked) { checking = ''; render(); drawCheckBtn(); say('무신사가 접속을 막아서 멈췄어요. 30분쯤 뒤에 다시 눌러주세요.'); return; }
       checking = '';
       render();
       if (!ids) say(list.length + '개 확인했어요. 가격 변동 ' + stories.filter(changed).length + '개' + (failed ? ', 실패 ' + failed + '개' : ''));

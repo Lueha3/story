@@ -51,11 +51,12 @@ export async function POST(req: Request) {
   const stories = await store.listStories();
   const ids = Array.isArray(body.ids) ? new Set(body.ids.filter((v): v is string => typeof v === "string")) : null;
   const todo = stories.filter((s) => s.link && (ids ? ids.has(s.id) : !s.hidden));
-  if (todo.length > 200) return Response.json({ error: "한 번에 200개까지 확인할 수 있어요." }, { status: 400 });
+  // One product at a time, at a person's pace: the admin page asks for them one by one with a pause between.
+  if (todo.length > 3) return Response.json({ error: "한 번에 3개까지 확인할 수 있어요." }, { status: 400 });
   const saved = await load();
   // the same link checked once, even when several stories share it
   const byLink = new Map<string, Promise<MusinsaCheck>>();
-  const results = await pool(todo, 6, (s) => {
+  const results = await pool(todo, 1, (s) => {
     const link = s.link as string;
     let job = byLink.get(link);
     if (!job) {
@@ -66,6 +67,9 @@ export async function POST(req: Request) {
     return job;
   });
   todo.forEach((s, i) => {
+    const prev = saved[s.id];
+    // turned away: keep what the last good check said
+    if (results[i].blocked && prev && prev.link === s.link && !prev.error) return;
     saved[s.id] = results[i];
   });
   // drop checks of stories that are gone
@@ -76,5 +80,5 @@ export async function POST(req: Request) {
   await store.setSetting(KEY, JSON.stringify(saved));
   const out = await answer(saved);
   const failed = results.filter((r) => r.error).length;
-  return Response.json({ ...out, checked: todo.length, failed });
+  return Response.json({ ...out, checked: todo.length, failed, blocked: results.some((r) => r.blocked) });
 }

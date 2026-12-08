@@ -21,6 +21,8 @@ export interface MusinsaCheck {
   timeSale: boolean;
   checkedAt: string;
   error: string | null;
+  /** true when Musinsa turned the request away (403/429): the run stops there instead of asking again */
+  blocked?: boolean;
 }
 
 export type Verdict = "same" | "up" | "down" | "soldout" | "unknown" | "error";
@@ -131,6 +133,7 @@ export async function checkLink(link: string, knownGoodsNo?: number | null): Pro
     base.goodsNo = goodsNo;
     const r = await timed(`https://goods-detail.musinsa.com/api2/goods/${goodsNo}`, { headers: { ...HEADERS, accept: "application/json" } });
     if (r.status === 404) return { ...base, error: "무신사에서 내려간 상품이에요." };
+    if (r.status === 403 || r.status === 429) return { ...base, blocked: true, error: "무신사가 잠시 접속을 막았어요. 시간을 두고 다시 확인해 주세요." };
     if (!r.ok) return { ...base, error: `무신사가 응답하지 않았어요 (${r.status}).` };
     const j = (await r.json()) as { data?: Record<string, unknown> };
     const d = j.data;
