@@ -57,12 +57,13 @@
   // it changed, then the story's price beside the price now, and the coupon that price uses.
   function cmpHTML(s) {
     const c = checks[s.id];
-    const busy = checking === s.id || checking === 'all';
-    const btn = '<button type="button" class="pill cmp-re" data-act="musinsa"' + (busy ? ' disabled' : '') + '><span>' + (busy ? '확인 중…' : c ? '다시 확인' : '지금 확인') + '</span></button>';
+    // No "check now" button here: a check asked from this page goes out from the site's server, and Musinsa
+    // turns the server away. This box only shows the last result that was saved.
+    const btn = '';
     const line = (cls, mark, title, sub) => '<div class="cmp cmp-line ' + cls + '"><span class="cmp-dot">' + mark + '</span><div class="cmp-g"><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' + btn + '</div>';
     const h = '<h3>무신사 가격 비교</h3>';
     if (!s.link) return h + '<div class="cmp cmp-line"><div class="cmp-g"><span>상품링크를 넣으면 무신사 가격과 비교할 수 있어요.</span></div></div>';
-    if (!c) return h + line('', '?', '아직 확인한 적이 없어요', '');
+    if (!c) return h + line('', '?', '아직 확인한 결과가 없어요', '');
     const at = ago(c.checkedAt);
     if (c.verdict === 'error') return h + line('', '!', '확인하지 못했어요', esc(c.error || '') + ' · ' + at);
     const rate = (c.finalRate ? c.finalRate + '% ' : '');
