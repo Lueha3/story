@@ -53,33 +53,46 @@
     if (c.verdict === 'down') return '<i class="t-down">▼ ' + Math.abs(c.diff).toLocaleString('ko-KR') + '</i>';
     return '';
   }
-  // The comparison inside a story's page: what the story says, next to what Musinsa says now.
+  // The comparison inside a story's page. The same price is one line; a changed price leads with how much
+  // it changed, then the story's price beside the price now, and the coupon that price uses.
   function cmpHTML(s) {
     const c = checks[s.id];
     const busy = checking === s.id || checking === 'all';
-    const btn = '<button type="button" class="pill" data-act="musinsa"' + (busy ? ' disabled' : '') + '><span>' + (busy ? '확인 중…' : c ? '다시 확인' : '지금 확인') + '</span></button>';
-    let h = '<h3>무신사 가격 비교</h3><div class="cmp">';
-    if (!s.link) return h + '<p class="hint">상품링크를 넣으면 무신사 가격과 비교할 수 있어요.</p></div>';
-    if (!c) return h + '<p class="hint">아직 확인한 적이 없어요.</p><div class="row">' + btn + '</div></div>';
-    if (c.verdict === 'error') return h + '<p class="cmp-v is-bad">' + esc(c.error || '확인하지 못했어요.') + '</p><div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인</span></div></div>';
-    const v = c.verdict === 'soldout' ? ['is-bad', '무신사에서 품절이에요']
-      : c.verdict === 'up' ? ['is-bad', '스토리보다 ' + Math.abs(c.diff).toLocaleString('ko-KR') + '원 ' + (c.finalPrice != null && /\d[\d,]*\s*원(?!\s*할인)/.test(s.priceText || '') ? '비싸졌어요' : '덜 할인돼요')]
-      : c.verdict === 'down' ? ['is-good', '스토리보다 ' + Math.abs(c.diff).toLocaleString('ko-KR') + '원 ' + (/\d[\d,]*\s*원(?!\s*할인)/.test(s.priceText || '') ? '싸졌어요' : '더 할인돼요')]
-      : c.verdict === 'same' ? ['is-same', '스토리와 같아요']
-      : ['is-same', '스토리에서 가격을 읽지 못해 비교는 못 했어요'];
-    h += '<p class="cmp-v ' + v[0] + '">' + v[1] + '</p>' +
-      '<dl class="cmp-t">' +
-      '<dt>스토리</dt><dd>' + esc(s.priceText || '가격 없음') + '</dd>' +
-      '<dt>무신사 지금</dt><dd><b>' + (c.finalRate ? c.finalRate + '% ' : '') + won(c.finalPrice) + '</b></dd>' +
+    const btn = '<button type="button" class="pill cmp-re" data-act="musinsa"' + (busy ? ' disabled' : '') + '><span>' + (busy ? '확인 중…' : c ? '다시 확인' : '지금 확인') + '</span></button>';
+    const line = (cls, mark, title, sub) => '<div class="cmp cmp-line ' + cls + '"><span class="cmp-dot">' + mark + '</span><div class="cmp-g"><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' + btn + '</div>';
+    const h = '<h3>무신사 가격 비교</h3>';
+    if (!s.link) return h + '<div class="cmp cmp-line"><div class="cmp-g"><span>상품링크를 넣으면 무신사 가격과 비교할 수 있어요.</span></div></div>';
+    if (!c) return h + line('', '?', '아직 확인한 적이 없어요', '');
+    const at = ago(c.checkedAt);
+    if (c.verdict === 'error') return h + line('', '!', '확인하지 못했어요', esc(c.error || '') + ' · ' + at);
+    const rate = (c.finalRate ? c.finalRate + '% ' : '');
+    const sale = c.timeSale ? ' · 타임세일 중' : '';
+    // the coupon the price uses (personal coupons were left out when it was read)
+    const cp = (c.coupons || []).find((k) => k.amount > 0 && !/^(제외|장바구니)/.test(k.name));
+    const cpName = cp ? cp.name : c.couponAmount ? '상품 쿠폰' : '';
+    if (c.verdict === 'same') return h + line('', '✓', '스토리와 같아요', rate + won(c.finalPrice) + (cpName ? ' · ' + esc(cpName) : '') + sale + ' · ' + at);
+    if (c.verdict === 'unknown') return h + line('', '?', '무신사 현재가 ' + rate + won(c.finalPrice), '스토리에서 가격을 읽지 못해 비교는 못 했어요' + sale + ' · ' + at);
+    const hasPrice = /\d[\d,]*\s*원(?!\s*할인)/.test((s.priceText || '').replace(/\d[\d,]*\s*원\s*할인/g, ''));
+    const amt = c.diff == null ? '' : Math.abs(c.diff).toLocaleString('ko-KR') + '원 ';
+    const v = c.verdict === 'soldout' ? ['is-up', '!', '무신사에서 품절이에요']
+      : c.verdict === 'up' ? ['is-up', '▲', amt + (hasPrice ? '비싸졌어요' : '덜 할인돼요')]
+      : ['is-down', '▼', amt + (hasPrice ? '싸졌어요' : '더 할인돼요')];
+    const sp = priceOf(s);
+    const sr = ((s.priceText || '').match(/(\d{1,2})\s*%/) || [])[1];
+    return h + '<div class="cmp ' + v[0] + '">' +
+      '<div class="cmp-head"><span class="cmp-dot">' + v[1] + '</span><b class="cmp-g">' + v[2] + '</b>' + btn + '</div>' +
+      '<div class="cmp-pair"><div><small>스토리</small><strong>' + (sp === Infinity ? esc(s.priceText || '가격 없음') : won(sp)) + '</strong>' + (sr && sp !== Infinity ? '<em>' + sr + '%</em>' : '') + '</div>' +
+      '<span class="cmp-arrow">→</span>' +
+      '<div class="cmp-now"><small>무신사 현재가</small><strong>' + won(c.finalPrice) + '</strong>' + (c.finalRate ? '<em>' + c.finalRate + '%</em>' : '') + '</div></div>' +
+      '<p class="cmp-why"><span>적용된 쿠폰</span> ' + (c.couponAmount ? '<b>' + esc(cpName) + '</b> −' + won(c.couponAmount) : '<b>없음</b>') + '</p>' +
+      (c.timeSale ? '<div class="cmp-chips"><i>타임세일 중</i></div>' : '') +
+      '<span class="hint">' + at + ' 확인 · ' + (c.source === 'member' ? '회원 로그인 기준' : '로그인 없이 확인') + '</span>' +
+      '<details class="cmp-more"><summary>자세히</summary><dl class="cmp-t">' +
       '<dt>정가</dt><dd>' + won(c.normalPrice) + '</dd>' +
       '<dt>할인가</dt><dd>' + (c.saleRate ? c.saleRate + '% ' : '') + won(c.salePrice) + '</dd>' +
-      '<dt>쿠폰</dt><dd>' + (c.couponAmount ? won(c.couponAmount) + ' 할인' : '없음') + '</dd>' +
-      (c.coupons || []).map((k) => '<dt class="cmp-sub">' + esc(k.name) + '</dt><dd class="cmp-sub">' + (k.amount ? '-' + won(k.amount) : '') + '</dd>').join('') +
-      (c.timeSale ? '<dt>행사</dt><dd>타임세일 중</dd>' : '') +
-      '</dl>' +
-      (c.name ? '<p class="hint">' + esc(c.name) + '</p>' : '') +
-      '<div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인 · ' + (c.source === 'member' ? '회원 로그인 기준' : '누구나 받는 쿠폰 기준') + '</span></div></div>';
-    return h;
+      '<dt>적용된 쿠폰</dt><dd>' + (c.couponAmount ? esc(cpName) + ' −' + won(c.couponAmount) : '없음') + '</dd>' +
+      (c.name ? '<dt>무신사 상품명</dt><dd>' + esc(c.name) + '</dd>' : '') +
+      '</dl></details></div>';
   }
   async function loadChecks() {
     try { checks = (await api('/api/admin/musinsa')).checks || {}; } catch (e) { checks = {}; }
