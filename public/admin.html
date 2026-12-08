@@ -163,6 +163,16 @@ body.admin .app { max-width: 1320px; }
 .a-tags i { font-style: normal; padding: 3px 6px 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.72); color: #ffffff; font-size: 10.5px; line-height: 1.2; font-weight: 700; white-space: nowrap; }
 .a-tags .t-bad { background: #d0354f; }
 .a-tags .t-warn { background: #1668d6; }
+.a-tags .t-up { background: #d0354f; }
+.a-tags .t-down { background: #1f9d55; }
+.cmp { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg); }
+.cmp-v { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 700; }
+.cmp-v.is-bad { color: #d0354f; }
+.cmp-v.is-good { color: #1f9d55; }
+.cmp-v.is-same { color: var(--fg-2); }
+.cmp-t { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 0; font-size: 13px; line-height: 1.4; }
+.cmp-t dt { color: var(--fg-2); }
+.cmp-t dd { margin: 0; color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }
 .a-tags .t-pin { background: #ffd23f; color: #1c1a0e; }
 .a-chk { position: absolute; right: 6px; top: 6px; z-index: 5; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; border: 2px solid #ffffff; background: rgba(0, 0, 0, 0.3); color: #ffffff; font-size: 15px; line-height: 22px; font-weight: 700; text-align: center; }
 .a-tile.is-sel .a-chk { background: #e0566c; border-color: #e0566c; }
@@ -453,6 +463,7 @@ body.admin .app { max-width: 1320px; }
             <button type="button" class="pill chip" data-f="hidden" aria-pressed="false"><span>숨김<small id="cntHidden">0</small></span></button>
             <button type="button" class="pill chip" data-f="pin" aria-pressed="false"><span>★ 대표<small id="cntPin">0</small></span></button>
             <button type="button" class="pill chip" data-f="mark" aria-pressed="false"><span>☑ 체크 목록<small id="cntMark">0</small></span></button>
+            <button type="button" class="pill chip" data-f="price" aria-pressed="false"><span>가격 변동<small id="cntPrice">0</small></span></button>
             <button type="button" class="pill chip" data-f="dup" aria-pressed="false"><span>중복<small id="cntDup">0</small></span></button>
             <button type="button" class="pill chip bad-tab" id="badTab" data-f="badlink" aria-pressed="false" hidden><span>잘못된 링크<small id="cntBad">0</small></span></button>
           </div>
@@ -461,6 +472,8 @@ body.admin .app { max-width: 1320px; }
             <button type="button" class="pill" id="admOrder" aria-label="정렬 순서 바꾸기"><span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"></path><path d="M3 16l4 4 4-4"></path><path d="M17 20V4"></path><path d="M13 8l4-4 4 4"></path></svg>
               <b id="admOrderLabel">올린 순서</b></span></button>
+            <button type="button" class="pill" id="musinsaBtn"><span><b>무신사 가격 확인</b></span></button>
+            <span class="hint" id="musinsaAt"></span>
           </div>
           <div class="selbar">
             <button type="button" class="pill" id="selToggle"><span>선택</span></button>
@@ -532,6 +545,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796689569"></script>
+<script src="/admin.js?v=1796710300"></script>
 </body>
 </html>

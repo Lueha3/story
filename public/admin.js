@@ -33,6 +33,88 @@
     const nums = (t.match(/\d[\d,]*(?=\s*원)/g) || []).map((x) => Number(x.replace(/,/g, ''))).filter((n) => n >= 1000);
     return nums.length ? Math.min.apply(null, nums) : Infinity;
   }
+  // story id -> the last Musinsa price check (see /api/admin/musinsa)
+  let checks = {};
+  let checking = '';
+  const won = (n) => (n == null ? '-' : Number(n).toLocaleString('ko-KR') + '원');
+  const changed = (s) => { const c = checks[s.id]; return Boolean(c && s.link && (c.verdict === 'up' || c.verdict === 'down' || c.verdict === 'soldout')); };
+  function ago(iso) {
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return '방금';
+    if (m < 60) return m + '분 전';
+    if (m < 1440) return Math.round(m / 60) + '시간 전';
+    return Math.round(m / 1440) + '일 전';
+  }
+  function priceTag(s) {
+    const c = checks[s.id];
+    if (!c || !s.link) return '';
+    if (c.verdict === 'soldout') return '<i class="t-bad">무신사 품절</i>';
+    if (c.verdict === 'up') return '<i class="t-up">▲ ' + Math.abs(c.diff).toLocaleString('ko-KR') + '</i>';
+    if (c.verdict === 'down') return '<i class="t-down">▼ ' + Math.abs(c.diff).toLocaleString('ko-KR') + '</i>';
+    return '';
+  }
+  // The comparison inside a story's page: what the story says, next to what Musinsa says now.
+  function cmpHTML(s) {
+    const c = checks[s.id];
+    const busy = checking === s.id || checking === 'all';
+    const btn = '<button type="button" class="pill" data-act="musinsa"' + (busy ? ' disabled' : '') + '><span>' + (busy ? '확인 중…' : c ? '다시 확인' : '지금 확인') + '</span></button>';
+    let h = '<h3>무신사 가격 비교</h3><div class="cmp">';
+    if (!s.link) return h + '<p class="hint">상품링크를 넣으면 무신사 가격과 비교할 수 있어요.</p></div>';
+    if (!c) return h + '<p class="hint">아직 확인한 적이 없어요.</p><div class="row">' + btn + '</div></div>';
+    if (c.verdict === 'error') return h + '<p class="cmp-v is-bad">' + esc(c.error || '확인하지 못했어요.') + '</p><div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인</span></div></div>';
+    const v = c.verdict === 'soldout' ? ['is-bad', '무신사에서 품절이에요']
+      : c.verdict === 'up' ? ['is-bad', '스토리보다 ' + Math.abs(c.diff).toLocaleString('ko-KR') + '원 ' + (c.finalPrice != null && /\d[\d,]*\s*원(?!\s*할인)/.test(s.priceText || '') ? '비싸졌어요' : '덜 할인돼요')]
+      : c.verdict === 'down' ? ['is-good', '스토리보다 ' + Math.abs(c.diff).toLocaleString('ko-KR') + '원 ' + (/\d[\d,]*\s*원(?!\s*할인)/.test(s.priceText || '') ? '싸졌어요' : '더 할인돼요')]
+      : c.verdict === 'same' ? ['is-same', '스토리와 같아요']
+      : ['is-same', '스토리에서 가격을 읽지 못해 비교는 못 했어요'];
+    h += '<p class="cmp-v ' + v[0] + '">' + v[1] + '</p>' +
+      '<dl class="cmp-t">' +
+      '<dt>스토리</dt><dd>' + esc(s.priceText || '가격 없음') + '</dd>' +
+      '<dt>무신사 지금</dt><dd><b>' + (c.finalRate ? c.finalRate + '% ' : '') + won(c.finalPrice) + '</b></dd>' +
+      '<dt>정가</dt><dd>' + won(c.normalPrice) + '</dd>' +
+      '<dt>할인가</dt><dd>' + (c.saleRate ? c.saleRate + '% ' : '') + won(c.salePrice) + '</dd>' +
+      '<dt>쿠폰</dt><dd>' + (c.couponAmount ? won(c.couponAmount) + ' 할인' : '없음') + '</dd>' +
+      (c.timeSale ? '<dt>행사</dt><dd>타임세일 중</dd>' : '') +
+      '</dl>' +
+      (c.name ? '<p class="hint">' + esc(c.name) + '</p>' : '') +
+      '<div class="row">' + btn + '<span class="hint">' + ago(c.checkedAt) + ' 확인 · 누구나 받는 쿠폰 기준</span></div></div>';
+    return h;
+  }
+  async function loadChecks() {
+    try { checks = (await api('/api/admin/musinsa')).checks || {}; } catch (e) { checks = {}; }
+  }
+  async function runCheck(ids) {
+    if (checking) return;
+    checking = ids ? ids[0] : 'all';
+    render(); drawCheckBtn();
+    try {
+      // a long list goes a part at a time, so no request runs out of time
+      const list = ids || stories.filter((s) => s.link && !s.hidden).map((s) => s.id);
+      let failed = 0;
+      for (let i = 0; i < list.length; i += 40) {
+        const r = await api('/api/admin/musinsa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: list.slice(i, i + 40) }) });
+        checks = r.checks || checks;
+        failed += r.failed || 0;
+        if (!ids) { $('musinsaBtn').querySelector('b').textContent = '확인 중… ' + Math.min(i + 40, list.length) + '/' + list.length; render(); }
+      }
+      checking = '';
+      render();
+      if (!ids) say(list.length + '개 확인했어요. 가격 변동 ' + stories.filter(changed).length + '개' + (failed ? ', 실패 ' + failed + '개' : ''));
+    } catch (err) {
+      checking = '';
+      render();
+      say(err.message);
+    }
+    drawCheckBtn();
+  }
+  function drawCheckBtn() {
+    const b = $('musinsaBtn');
+    if (!b) return;
+    b.disabled = Boolean(checking);
+    if (checking !== 'all') b.querySelector('b').textContent = '무신사 가격 확인';
+    const times = Object.keys(checks).map((k) => Date.parse(checks[k].checkedAt)).filter(Boolean);
+    $('musinsaAt').textContent = times.length ? '마지막 확인 ' + ago(new Date(Math.max.apply(null, times)).toISOString()) : '';
+  }
   let armedDelete = null;
   let selecting = false;
   const sel = new Set();
@@ -116,6 +198,7 @@
     if (filter === 'hidden') return stories.filter((s) => s.hidden);
     if (filter === 'shown') return stories.filter((s) => !s.hidden);
     if (filter === 'badlink') return stories.filter(badLink);
+    if (filter === 'price') return stories.filter(changed);
     if (filter === 'mark') return stories.filter((s) => s.markedAt).sort((a, b) => Date.parse(a.markedAt) - Date.parse(b.markedAt));
     if (filter === 'pin') return stories.filter((s) => s.pinnedAt).sort((a, b) => Date.parse(a.pinnedAt) - Date.parse(b.pinnedAt));
     return stories;
@@ -176,6 +259,7 @@
     Object.keys(dups).forEach((k, i) => { dups[k].forEach((s) => { dupSize[s.id] = dups[k].length; nDup += 1; }); });
     $('cntDup').textContent = nDup;
     $('cntMark').textContent = stories.filter((s) => s.markedAt).length;
+    $('cntPrice').textContent = stories.filter(changed).length;
     $('cntPin').textContent = stories.filter((s) => s.pinnedAt).length;
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
     drawCats();
@@ -203,6 +287,7 @@
     else if (!s.sure) tags += '<i class="t-warn">확인 필요</i>';
     if (!s.link && s.status !== 'pending') tags += '<i class="t-bad">링크 없음</i>';
     if (badLink(s)) tags += '<i class="t-bad">잘못된 링크</i>';
+    tags += priceTag(s);
     const on = sel.has(s.id);
     return '<button type="button" class="a-tile' + (s.hidden ? ' is-hidden' : '') + (on ? ' is-sel' : '') + '" data-id="' + esc(s.id) + '"' + (selecting ? ' aria-pressed="' + on + '"' : '') +
       ' aria-label="' + esc((s.itemName || '이름 없음') + (selecting ? ' 선택' : ' 관리하기')) + '">' +
@@ -231,6 +316,7 @@
       (lastPer ? '<span class="reg-stat">30일 조회 ' + ((lastPer[s.id] || {}).views || 0) + ' · 클릭 ' + ((lastPer[s.id] || {}).clicks || 0) + '</span>' : '') +
       (note ? '<span class="rule">' + esc(note) + '</span>' : '') +
       (badLink(s) ? '<span class="rule bad-link">큐레이터 링크가 아니라서 수익이 안 생겨요. 아래 링크를 큐레이터 링크로 바꿔주세요.</span>' : '') +
+      cmpHTML(s) +
       '<h3>카테고리</h3><div class="reg-c" role="group" aria-label="카테고리">' +
       CATS.map((c) => '<button type="button" data-cat="' + c[0] + '" aria-pressed="' + (s.category === c[0]) + '"><span>' + c[1] + '</span></button>').join('') +
       '</div>' +
@@ -810,6 +896,8 @@
     // oldest first: the list reads top to bottom in the order the stories were uploaded
     stories = data.stories.slice().reverse();
     batch = data.batch && Array.isArray(data.batch.slots) ? data.batch : null;
+    await loadChecks();
+    drawCheckBtn();
     const todo = stories.filter((s) => !s.linkBox && !s.stickerChecked).length;
     $('locateRow').hidden = !todo;
     $('locate').querySelector('span').textContent = '지난 스토리 버튼 위치 찾기 (' + todo + '개)';
@@ -867,6 +955,7 @@
     if (e.key === 'Enter') { token = $('token').value.trim(); login(); }
   });
 
+  $('musinsaBtn').addEventListener('click', () => runCheck(null));
   document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.f; catFilter = 'all'; render(); }));
   $('catRow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cf]');
@@ -1190,6 +1279,7 @@
       if (fix) { await applyFix(s, fix.dataset.fix); return; }
       const act = e.target.closest('[data-act]');
       if (!act) return;
+      if (act.dataset.act === 'musinsa') { await runCheck([s.id]); return; }
       if (act.dataset.act === 'photo') {
         photoFor = s.id;
         $('photoFile').value = '';
