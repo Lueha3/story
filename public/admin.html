@@ -364,6 +364,8 @@ body.admin .app { max-width: 1320px; }
 .rv-list { flex: 1; min-height: 0; overflow-y: auto; padding: 10px max(12px, env(safe-area-inset-left, 0px)); display: grid; gap: 10px; align-content: start; }
 .rv { background: var(--raise); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
 .rv.is-skip { opacity: .55; }
+.rv-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+#revLinks { width: 100%; font-size: 16px; }
 .rv.is-open { border: 2px solid #f0a04b; }
 .rv.flash { animation: rvflash 1s ease 2; }
 @keyframes rvflash { 50% { box-shadow: 0 0 0 6px rgba(240, 160, 75, .45); } }
@@ -603,6 +605,6 @@ body.admin .app { max-width: 1320px; }
 </div>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/admin.js?v=1796717000"></script>
+<script src="/admin.js?v=1796717500"></script>
 </body>
 </html>

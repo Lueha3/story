@@ -1683,12 +1683,25 @@
     document.body.style.overflow = '';
   }
   $('revClose').addEventListener('click', closeRev);
-  async function openRev(files) {
-    const run = ++revRun;
-    revPhase = 'read';
-    revItems = files.map((f) => ({ file: f, url: URL.createObjectURL(f), small: null, guess: null, error: '', choice: null, note: '', done: '', prev: null }));
+  // First the owner pastes the links (one per photo, in the order the photos were picked), then the AI
+  // judges each photo by its link and its picture together. Links can be left out: then only the picture counts.
+  function openRev(files) {
+    revRun += 1;
+    revPhase = 'links';
+    revItems = files.map((f) => ({ file: f, url: URL.createObjectURL(f), small: null, link: '', guess: null, error: '', choice: null, note: '', done: '', prev: null }));
     $('rev').hidden = false;
     document.body.style.overflow = 'hidden';
+    drawRev();
+  }
+  function revLinks() {
+    const box = $('revLinks');
+    return box ? readLinks(box.value).map((l) => l.url) : [];
+  }
+  async function judgeRev() {
+    const run = ++revRun;
+    const links = revLinks();
+    revItems.forEach((it, i) => { it.link = links[i] || ''; });
+    revPhase = 'read';
     drawRev();
     for (let i = 0; i < revItems.length; i += 1) {
       const it = revItems[i];
@@ -1697,6 +1710,7 @@
         if (it.small.size > 4.3 * 1024 * 1024) throw new Error('이 브라우저에서 사진을 줄이지 못했어요. 아이폰 Safari에서 해 주세요.');
         const fd = new FormData();
         fd.append('file', it.small, 'photo.jpg');
+        if (it.link) fd.append('link', it.link);
         const d = await api('/api/admin/revise', { method: 'POST', body: fd });
         if (run !== revRun) return;
         it.guess = d.guess;
@@ -1721,19 +1735,31 @@
     const read = revItems.filter((it) => it.guess || it.error).length;
     const open = revItems.filter((it) => !it.choice).length;
     const c = (k) => revItems.filter((it) => it.choice === k).length;
-    $('revTitle').textContent = revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '수정본 섞어 올리기';
+    $('revTitle').textContent = revPhase === 'links' ? '링크 넣기 (' + revItems.length + '장)' : revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '수정본 섞어 올리기';
     const go = $('revGo');
     // 확인 stays tappable while a row still needs a choice: the tap brings that row into view
-    go.disabled = revPhase !== 'ready' && revPhase !== 'done';
+    go.disabled = revPhase === 'read' || revPhase === 'busy';
     go.classList.toggle('is-wait', revPhase === 'ready' && open > 0);
-    go.querySelector('span').textContent = revPhase === 'done' ? '완료' : '확인';
+    go.querySelector('span').textContent = revPhase === 'links' ? '판정 시작' : revPhase === 'done' ? '완료' : '확인';
     if (revPhase === 'done') go.disabled = false;
     let msg = '';
-    if (revPhase === 'read') msg = 'AI가 사진마다 예전 스토리와 비교하고 있어요. 한 장에 10~20초쯤 걸려요. 화면을 닫지 마세요.';
+    if (revPhase === 'links') {
+      const n = revLinks().length;
+      msg = '고른 사진 순서대로 상품링크를 붙여넣어 주세요. 링크가 같은 예전 스토리만 수정본 후보가 되고, AI가 사진까지 맞는지 확인해요.\n' +
+        (n === revItems.length ? '링크 ' + n + '개 · 사진 ' + n + '장, 번호대로 짝지어요.' : n ? '링크 ' + n + '개 · 사진 ' + revItems.length + '장. 개수가 맞아야 해요.' : '링크 없이 시작하면 사진만 보고 판정해요.');
+    } else if (revPhase === 'read') msg = 'AI가 사진마다 예전 스토리와 비교하고 있어요. 한 장에 10~20초쯤 걸려요. 화면을 닫지 마세요.';
     else if (revPhase === 'ready') msg = open ? '주황색 테두리 카드 ' + open + '장에서 수정본 / 새 스토리 / 건너뛰기 중 하나를 눌러 주세요. 하얀 버튼(✓)은 이미 골라진 거예요.' : '바꾸기 ' + c('rev') + ' · 새로 올리기 ' + c('new') + ' · 건너뛰기 ' + c('skip') + '. 맞으면 확인을 누르세요.';
     else if (revPhase === 'busy') msg = '처리하는 중이에요.';
-    else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장은 등록 화면에서 올라가고 있어요. 링크는 평소처럼 올린 순서대로 넣으면 돼요.' : '');
+    else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장도 올렸어요.' + (revItems.some((it) => it.choice === 'new' && !it.link) ? ' 링크 없이 올린 건 등록 화면에서 평소처럼 링크를 넣어 주세요.' : '') : '');
     $('revMsg').textContent = msg;
+    if (revPhase === 'links') {
+      const keep = $('revLinks') ? $('revLinks').value : '';
+      const links = revLinks();
+      $('revList').innerHTML = '<label class="bulk-l" for="revLinks">링크 글</label><textarea id="revLinks" rows="5" placeholder="https://www.musinsa.com/curator/goods/..."></textarea>' +
+        '<div class="rv-grid">' + revItems.map((it, i) => '<div class="rv-pic"><img src="' + esc(it.url) + '" alt=""><em>' + (i + 1) + (links[i] ? ' · 링크 ✓' : '') + '</em></div>').join('') + '</div>';
+      $('revLinks').value = keep;
+      return;
+    }
     $('revList').innerHTML = revItems.map((it, i) => {
       const g = it.guess;
       const old = g && g.storyId ? stories.find((s) => s.id === g.storyId) : null;
@@ -1748,7 +1774,8 @@
       if (it.done === 'replaced') foot = '<div class="rv-done"><span>새 사진으로 바꿨어요</span><button type="button" data-undo="' + i + '">되돌리기</button></div>';
       else if (it.done === 'undone') foot = '<div class="rv-done"><span>원래 사진으로 돌렸어요</span></div>';
       else if (it.done === 'failed') foot = '<div class="rv-done"><span>' + esc(it.error) + '</span></div>';
-      else if (it.done === 'queued') foot = '<div class="rv-done"><span>새 스토리로 올려요</span></div>';
+      else if (it.done === 'queued') foot = '<div class="rv-done"><span>새 스토리로 올리는 중이에요</span></div>';
+      else if (it.done === 'added') foot = '<div class="rv-done"><span>새 스토리로 올리고 링크도 붙였어요</span></div>';
       else if (revPhase !== 'done' && (g || it.error)) {
         const opts = [];
         if (old) opts.push(['rev', '수정본으로 바꾸기']);
@@ -1756,9 +1783,18 @@
         foot = '<div class="rv-b">' + opts.map((o) => '<button type="button" data-rv="' + i + '" data-k="' + o[0] + '" aria-pressed="' + (it.choice === o[0]) + '"' + (revPhase === 'busy' ? ' disabled' : '') + '>' + (it.choice === o[0] ? '✓ ' : '') + o[1] + '</button>').join('') + '</div>';
       }
       return '<div class="rv' + (it.choice === 'skip' ? ' is-skip' : '') + (!it.choice && (g || it.error) ? ' is-open' : '') + '" data-ri="' + i + '"><div class="rv-pair">' + revPic(old && old.imageUrl, '예전') + '<span class="rv-ar">→</span>' + revPic(it.url, '고른 사진') + '</div>' +
-        '<div class="rv-n">' + esc(name) + '</div>' + head + foot + '</div>';
+        '<div class="rv-n">' + (i + 1) + '. ' + esc(name) + '</div>' + (it.link ? '<div class="rv-r">링크 ' + esc((it.link.split('/').pop() || '').slice(0, 16)) + '</div>' : '') + head + foot + '</div>';
     }).join('');
   }
+  // typing links: refresh the count and the ✓ marks without redrawing the box being typed in
+  $('revList').addEventListener('input', (e) => {
+    if (e.target.id !== 'revLinks') return;
+    const links = revLinks();
+    $('revList').querySelectorAll('.rv-grid em').forEach((em, i) => { em.textContent = (i + 1) + (links[i] ? ' · 링크 ✓' : ''); });
+    const n = links.length;
+    $('revMsg').textContent = $('revMsg').textContent.split('\n')[0] + '\n' +
+      (n === revItems.length ? '링크 ' + n + '개 · 사진 ' + n + '장, 번호대로 짝지어요.' : n ? '링크 ' + n + '개 · 사진 ' + revItems.length + '장. 개수가 맞아야 해요.' : '링크 없이 시작하면 사진만 보고 판정해요.');
+  });
   $('revList').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -1788,6 +1824,12 @@
   });
   $('revGo').addEventListener('click', async () => {
     if (revPhase === 'done') { closeRev(); return; }
+    if (revPhase === 'links') {
+      const n = revLinks().length;
+      if (n && n !== revItems.length) { say('링크 ' + n + '개, 사진 ' + revItems.length + '장이에요. 개수를 맞춰 주세요'); return; }
+      judgeRev();
+      return;
+    }
     const first = revItems.findIndex((it) => !it.choice);
     if (first >= 0) {
       const card = $('revList').querySelector('[data-ri="' + first + '"]');
@@ -1825,7 +1867,26 @@
     render();
     drawRev();
     if (ok) say(ok + '개 스토리의 사진을 바꿨어요');
-    if (fresh.length) uploadInOrder(fresh.map((it) => it.file));
+    // new stories with a link: uploaded here and given their link right away; without one, the usual upload
+    const bare = fresh.filter((it) => !it.link);
+    for (const it of fresh.filter((x) => x.link)) {
+      try {
+        const fd = new FormData();
+        fd.append('file', it.small || await shrink(it.file), 'photo.jpg');
+        fd.append('takenAt', new Date().toISOString());
+        const d = await api('/api/ingest', { method: 'POST', body: fd });
+        const r = d.results[0];
+        if (r.error) throw new Error(r.error);
+        await api('/api/admin/stories/' + encodeURIComponent(r.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: it.link }) });
+        it.done = 'added';
+      } catch (err) {
+        it.done = 'failed';
+        it.error = '새로 올리지 못했어요. ' + err.message;
+      }
+      drawRev();
+    }
+    if (bare.length) uploadInOrder(bare.map((it) => it.file));
+    else reload().catch((err) => say(err.message));
   });
 
   // Older stories have no saved sticker position: ask a few at a time until none are left.

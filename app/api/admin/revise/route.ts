@@ -1,6 +1,6 @@
 import { isOwner, unauthorized } from "@/lib/auth";
 import { guessRevision } from "@/lib/revise";
-import { sniffImage } from "@/lib/stories";
+import { cleanUrl, sniffImage } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -8,7 +8,7 @@ export const maxDuration = 120;
 const MAX_BYTES = 25 * 1024 * 1024;
 
 // "수정본 섞어 올리기": says whether one photo is already there, an edited version of a story, or new.
-// Nothing is saved. Form field: "file" (one image).
+// Nothing is saved. Form fields: "file" (one image), optional "link" (the product link given for it).
 export async function POST(req: Request) {
   if (!isOwner(req)) return unauthorized(req);
   let form: FormData;
@@ -24,7 +24,8 @@ export async function POST(req: Request) {
   const type = sniffImage(buf);
   if (!type) return Response.json({ error: "JPEG, PNG, WebP 이미지만 받아요." }, { status: 400 });
   try {
-    return Response.json({ guess: await guessRevision(buf, type) });
+    const link = cleanUrl(form.get("link"));
+    return Response.json({ guess: await guessRevision(buf, type, link) });
   } catch (err) {
     console.error("guessRevision failed", err);
     return Response.json({ error: err instanceof Error ? err.message : "사진을 읽지 못했어요." }, { status: 500 });

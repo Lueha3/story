@@ -79,7 +79,15 @@ async function thumb(buf: Buffer): Promise<string> {
 }
 const jpeg = (data: string): Anthropic.Beta.BetaContentBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
 
-export async function guessRevision(original: Buffer, originalType: ImageType): Promise<RevisionGuess> {
+// Same comparison as the admin page's duplicate view: no query, no trailing slash, any case.
+export const linkKey = (u: string | null | undefined) => (u || "").trim().replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+
+/**
+ * link (optional): the product link the owner gave for this photo. With a link, only stories carrying the same
+ * link can be the original, and the photo must agree; a story with the same link but a photo that does not
+ * look like the same post is left for the owner to decide.
+ */
+export async function guessRevision(original: Buffer, originalType: ImageType, link?: string | null): Promise<RevisionGuess> {
   const store = await getStore();
   const hash = createHash("sha256").update(original).digest("hex");
   const same = await store.findByHash(hash);
@@ -95,17 +103,28 @@ export async function guessRevision(original: Buffer, originalType: ImageType): 
   }
   const c = await classifyStory(image, type);
   const base = { itemName: c.itemName, priceText: c.priceText };
-  if (!c.ok) return { kind: "new", storyId: null, sure: false, reason: c.reason || "AI가 사진을 읽지 못했어요.", ...base };
-  if (!c.itemName) return { kind: "new", storyId: null, sure: true, reason: "상품이 없는 스토리라 새로 올려요.", ...base };
-
-  const all = (await store.listStories()).filter((s) => s.status === "done" && s.itemName);
-  const scored = all
-    .map((s) => ({ s, score: similar(c.itemName, s.itemName) + (shownCategory(s) === c.category ? 0.15 : 0) + (s.hidden ? -0.05 : 0) }))
-    .filter((x) => x.score >= 0.35)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, MAX_CANDIDATES)
-    .map((x) => x.s);
-  if (!scored.length) return { kind: "new", storyId: null, sure: true, reason: "비슷한 예전 스토리가 없어요.", ...base };
+  const all = (await store.listStories()).filter((s) => s.status === "done");
+  const key = linkKey(link);
+  if (!c.ok) {
+    const same = key ? all.find((s) => linkKey(s.link) === key) : null;
+    if (same) return { kind: "rev", storyId: same.id, sure: false, reason: "링크가 같은 예전 스토리가 있어요. AI가 사진을 읽지 못해서 직접 확인해 주세요.", ...base };
+    return { kind: "new", storyId: null, sure: false, reason: c.reason || "AI가 사진을 읽지 못했어요.", ...base };
+  }
+  if (!c.itemName && !key) return { kind: "new", storyId: null, sure: true, reason: "상품이 없는 스토리라 새로 올려요.", ...base };
+  let scored: Story[];
+  if (key) {
+    scored = all.filter((s) => linkKey(s.link) === key).sort((a, b) => Number(a.hidden) - Number(b.hidden)).slice(0, MAX_CANDIDATES);
+    if (!scored.length) return { kind: "new", storyId: null, sure: true, reason: "이 링크로 올린 예전 스토리가 없어서 새 스토리예요.", ...base };
+  } else {
+    scored = all
+      .filter((s) => s.itemName)
+      .map((s) => ({ s, score: similar(c.itemName, s.itemName) + (shownCategory(s) === c.category ? 0.15 : 0) + (s.hidden ? -0.05 : 0) }))
+      .filter((x) => x.score >= 0.35)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_CANDIDATES)
+      .map((x) => x.s);
+    if (!scored.length) return { kind: "new", storyId: null, sure: true, reason: "링크 없이 사진만 봤어요. 비슷한 예전 스토리가 없어요.", ...base };
+  }
 
   const cands: { story: Story; data: string }[] = [];
   for (const s of scored) {
@@ -119,7 +138,7 @@ export async function guessRevision(original: Buffer, originalType: ImageType): 
 
   const content: Anthropic.Beta.BetaContentBlockParam[] = [{ type: "text", text: "NEW story:" }, jpeg(await thumb(image))];
   cands.forEach((x, i) => {
-    content.push({ type: "text", text: `Existing ${i + 1} (${x.story.itemName}${x.story.priceText ? ", " + x.story.priceText : ""}):` });
+    content.push({ type: "text", text: `Existing ${i + 1}${key ? " (posted with the same product link)" : ""} (${x.story.itemName}${x.story.priceText ? ", " + x.story.priceText : ""}):` });
     content.push(jpeg(x.data));
   });
   const client = new Anthropic();
@@ -137,8 +156,14 @@ export async function guessRevision(original: Buffer, originalType: ImageType): 
     const r = response.parsed_output;
     if (response.stop_reason === "refusal" || !r) return { kind: "new", storyId: null, sure: false, reason: "AI가 비교하지 못했어요. 직접 골라 주세요.", ...base };
     const hit = r.match !== null && r.match >= 1 && r.match <= cands.length ? cands[r.match - 1].story : null;
-    if (!hit) return { kind: "new", storyId: null, sure: r.sure, reason: r.reason.trim() || "맞는 예전 스토리가 없어요.", ...base };
-    return { kind: r.identical ? "same" : "rev", storyId: hit.id, sure: r.sure, reason: r.reason.trim(), ...base };
+    const why = r.reason.trim();
+    if (key) {
+      // same link, but the AI does not see the same post: the owner decides (suggest the first same-link story)
+      if (!hit) return { kind: "rev", storyId: cands[0].story.id, sure: false, reason: "링크는 같은데 사진이 달라 보여요. " + why, ...base };
+      return { kind: r.identical ? "same" : "rev", storyId: hit.id, sure: r.sure, reason: "링크 같음 · " + why, ...base };
+    }
+    if (!hit) return { kind: "new", storyId: null, sure: r.sure, reason: "링크 없이 사진만 봤어요. " + (why || "맞는 예전 스토리가 없어요."), ...base };
+    return { kind: r.identical ? "same" : "rev", storyId: hit.id, sure: r.sure, reason: "링크 없이 사진만 봤어요. " + why, ...base };
   } catch (err) {
     console.error("guessRevision compare failed", err);
     return { kind: "new", storyId: null, sure: false, reason: "비교 중 오류가 났어요. 직접 골라 주세요.", ...base };
