@@ -1,4 +1,5 @@
 import { isOwner, unauthorized } from "@/lib/auth";
+import { knownRead } from "@/lib/classify";
 import { ingestStory, sniffImage } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,8 @@ const MAX_BYTES = 25 * 1024 * 1024;
 
 /**
  * The phone shortcut (or the admin page) sends story images here.
- * Form fields: "file" (one or more images), optional "takenAt" (one per file, any date format the phone gives).
+ * Form fields: "file" (one or more images), optional "takenAt" (one per file, any date format the phone gives),
+ * optional "read" (one per file: what the AI already read, so it is not read twice).
  * Images already received are skipped, so the shortcut can safely resend its last few photos.
  */
 export async function POST(req: Request) {
@@ -24,6 +26,7 @@ export async function POST(req: Request) {
   }
   const files = form.getAll("file").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f);
   const times = form.getAll("takenAt").map((t) => String(t));
+  const reads = form.getAll("read");
   if (!files.length) return Response.json({ error: "file 항목에 이미지가 없어요." }, { status: 400 });
 
   const results = [];
@@ -43,7 +46,7 @@ export async function POST(req: Request) {
     const takenAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
     let r;
     try {
-      r = await ingestStory(buf, type, takenAt);
+      r = await ingestStory(buf, type, takenAt, knownRead(reads[i] ?? null));
     } catch (err) {
       results.push({ name: f.name, error: err instanceof Error ? err.message : "저장 중 오류가 났어요." });
       continue;

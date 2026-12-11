@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { createHash } from "crypto";
 import sharp from "sharp";
 import { z } from "zod";
-import { classifyStory, type ImageType } from "./classify";
+import { classifyStory, type Classification, type ImageType } from "./classify";
 import { normalizeImage } from "./stories";
 import { getStore } from "./store";
 import { shownCategory, type Story } from "./types";
@@ -24,6 +24,8 @@ export interface RevisionGuess {
   reason: string;
   itemName: string;
   priceText: string;
+  /** what the AI read from the photo; sent back with the upload of a new story so it is not read twice */
+  read: Classification | null;
 }
 
 const MAX_CANDIDATES = 6;
@@ -91,7 +93,7 @@ export async function guessRevision(original: Buffer, originalType: ImageType, l
   const store = await getStore();
   const hash = createHash("sha256").update(original).digest("hex");
   const same = await store.findByHash(hash);
-  if (same) return { kind: "same", storyId: same.id, sure: true, reason: "이미 올라와 있는 사진과 똑같아요.", itemName: same.itemName, priceText: same.priceText };
+  if (same) return { kind: "same", storyId: same.id, sure: true, reason: "이미 올라와 있는 사진과 똑같아요.", itemName: same.itemName, priceText: same.priceText, read: null };
 
   let image = original;
   let type = originalType;
@@ -102,7 +104,7 @@ export async function guessRevision(original: Buffer, originalType: ImageType, l
     // keep as sent
   }
   const c = await classifyStory(image, type);
-  const base = { itemName: c.itemName, priceText: c.priceText };
+  const base = { itemName: c.itemName, priceText: c.priceText, read: c.ok ? c : null };
   const all = (await store.listStories()).filter((s) => s.status === "done");
   const key = linkKey(link);
   if (!c.ok) {

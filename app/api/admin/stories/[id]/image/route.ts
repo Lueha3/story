@@ -1,4 +1,5 @@
 import { isOwner, unauthorized } from "@/lib/auth";
+import { knownRead } from "@/lib/classify";
 import { replaceImage, restoreImage, sniffImage } from "@/lib/stories";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const price = form.get("priceText");
   const priceText = typeof price === "string" && price.trim() ? price.trim().slice(0, 80) : undefined;
   try {
-    return Response.json({ story: await replaceImage(id, buf, type, priceText) });
+    return Response.json({ story: await replaceImage(id, buf, type, priceText, knownRead(form.get("read"))) });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "사진을 바꾸지 못했어요." }, { status: 400 });
   }

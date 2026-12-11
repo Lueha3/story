@@ -15,11 +15,6 @@
   let batch = null;
   // story id -> how many stories share its product link (only when two or more do)
   let dupSize = {};
-  // set while photos are being sent: { at, total }
-  let uploading = null;
-  // the link text last saved in order, so its count is not compared again with what is left
-  let savedText = '';
-  let savedCount = 0;
   // the list opens on every story; the other tabs narrow it down
   let filter = 'all';
   // category and order for the list; upload order (oldest first) is the default, as link pairing needs it
@@ -282,7 +277,6 @@
     document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
     drawCats();
     drawSelBar();
-    if (typeof drawLinkCount === 'function') drawLinkCount();
     const rows = visible();
     $('list').classList.toggle('is-selecting', selecting);
     if (!rows.length) {
@@ -986,20 +980,11 @@
     say(sortMode === 'new' ? '최신순으로 바꿨어요' : sortMode === 'price' ? '가격이 낮은 것부터 보여줘요' : '올린 순서(오래된 것부터)로 바꿨어요');
   });
 
-  // ---- many links at once ----
-  // Reads every link from pasted text in order, each with the line of text above it as a hint,
-  // and pairs them with the stories in the list as shown (top to bottom).
-  let bulkPairs = [];
+  // ---- links ----
   // only Musinsa curator links earn money; anything else is flagged and never saved
   const isCurator = (u) => /^https?:\/\/(www\.)?musinsa\.com\/curator\/goods\/[^\s/]+/i.test(u || '');
   const badLink = (s) => Boolean(s.link) && !isCurator(s.link);
-  // links pasted in the box that are not curator links: stop and say which lines
-  function checkPasted(links) {
-    const bad = links.filter((l) => !isCurator(l.url));
-    if (!bad.length) return true;
-    renderBulk('큐레이터 링크가 아닌 줄이 ' + bad.length + '개 있어요. 무신사 큐레이터 링크(www.musinsa.com/curator/goods/...)로 바꿔서 다시 넣어주세요.\n' + bad.map((l) => (l.hint ? l.hint + ' : ' : '') + l.url).join('\n'));
-    return false;
-  }
+  // Reads every link from pasted text in order, each with the line of text above it as a hint.
   function readLinks(text) {
     const out = [];
     let hint = '';
@@ -1021,135 +1006,6 @@
     });
     return out;
   }
-  // pairs: [{ story, link: { url, hint }, include, sure, why }]
-  // one line per link: the text written with the link, and the story picture the AI matched it to
-  function renderBulk(msg) {
-    $('bulkMsg').textContent = msg;
-    $('bulkList').innerHTML = bulkPairs.map((p, i) => {
-      const st = p.story;
-      const code = (p.link.url.split('/').pop() || '').slice(0, 12);
-      return '<li class="' + (st ? '' : 'none') + '">' +
-        '<span class="bn">' + (i + 1) + '</span>' +
-        (st ? '<img src="' + esc(st.imageUrl) + '" alt="" loading="lazy">' : '<span class="noimg">없음</span>') +
-        '<span class="bt"><b>' + (st ? esc(st.itemName || '이름 없는 사진') : esc(p.why || '넣지 않았어요')) + '</b>' +
-        '<span class="to">' + (i + 1) + '번 링크 · ' + esc(p.link.hint ? p.link.hint.slice(0, 40) : code) + '</span></span></li>';
-    }).join('');
-    $('bulkList').hidden = !bulkPairs.length;
-  }
-
-  // Where links pasted "in order" go. After an upload: the photos of that upload, slot by slot (a slot is
-  // null when that photo failed). Otherwise: every shown photo still without a link, oldest first.
-  function orderTargets() {
-    if (batch && !batch.done && batch.slots.length) {
-      const byId = {};
-      stories.forEach((s) => { byId[s.id] = s; });
-      const list = batch.slots.map((id) => (id && byId[id]) || null);
-      for (let i = list.length; i < (batch.total || 0); i += 1) list.push(null);
-      if (list.some(Boolean)) return { mode: 'batch', list: list };
-    }
-    return { mode: 'open', list: stories.filter((s) => !s.hidden && !s.link) };
-  }
-  // how many links are in the box, counted as you paste, next to how many photos they are for
-  function drawLinkCount() {
-    const links = readLinks($('bulkText').value);
-    if (!links.length) { $('bulkCount').textContent = ''; return; }
-    // these very links were just saved: say so instead of comparing them with what is left
-    if (savedText && $('bulkText').value === savedText) { $('bulkCount').textContent = '이 링크 ' + savedCount + '개는 방금 넣었어요.'; return; }
-    const t = orderTargets();
-    // while photos are still going up, the count to compare with is how many were picked
-    const need = uploading ? uploading.total : t.list.length;
-    const bad = links.filter((l) => !isCurator(l.url)).length;
-    let h = '링크 ' + links.length + '개 · ' + (uploading ? '올리는 사진 ' : t.mode === 'batch' ? '방금 올린 사진 ' : '링크 없는 사진 ') + need + '장';
-    if (links.length > need) h += ' <span class="off">(링크가 ' + (links.length - need) + '개 더 많아요)</span>';
-    else if (links.length < need) h += ' <span class="off">(사진이 ' + (need - links.length) + '장 더 많아요)</span>';
-    else h += ' (딱 맞아요)';
-    if (bad) h += ' <span class="off">· 큐레이터 링크가 아닌 것 ' + bad + '개</span>';
-    if (uploading) h += '<br>사진을 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라가면 \'올리기\'를 누르세요.';
-    $('bulkCount').innerHTML = h;
-  }
-  $('bulkText').addEventListener('input', () => { armedOrder = ''; drawLinkCount(); });
-
-  // In order, saved at once: the 1st link goes to the 1st photo, the 2nd to the 2nd, and so on.
-  // What was there before is kept so the whole step can be taken back.
-  let lastOrdered = [];
-  let armedOrder = '';
-  async function saveLinks(pairs) {
-    return api('/api/admin/stories/links', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pairs: pairs }),
-    });
-  }
-  $('bulkOrder').addEventListener('click', async () => {
-    if (uploading) { renderBulk('사진을 아직 올리는 중이에요 (' + uploading.at + ' / ' + uploading.total + '). 다 올라간 뒤에 눌러주세요.'); return; }
-    const text = $('bulkText').value;
-    const links = readLinks(text);
-    if (!checkPasted(links)) return;
-    if (!links.length) { renderBulk('글에서 링크를 찾지 못했어요.'); return; }
-    const t = orderTargets();
-    if (!t.list.length) { renderBulk('링크가 없는 사진이 없어요. 모든 사진에 이미 링크가 있어요.'); return; }
-    const what = t.mode === 'batch' ? '방금 올린 사진' : '링크 없는 사진';
-    // different counts usually mean something is missing, and everything after it would land one off:
-    // nothing is saved until the button is pressed a second time on the same text
-    if (links.length !== t.list.length && armedOrder !== text) {
-      armedOrder = text;
-      bulkPairs = [];
-      renderBulk('아직 넣지 않았어요. 링크는 ' + links.length + '개인데 ' + what + '은 ' + t.list.length + '장이에요. 개수가 다르면 중간부터 한 칸씩 밀릴 수 있어요.\n링크 목록을 확인해서 개수를 맞춰주세요. 그래도 앞에서부터 ' + Math.min(links.length, t.list.length) + '개만 넣으려면 \'올리기\'를 한 번 더 누르세요.');
-      return;
-    }
-    armedOrder = '';
-    const n = Math.min(links.length, t.list.length);
-    $('bulkOrder').disabled = true;
-    try {
-      const pairs = [];
-      const before = [];
-      bulkPairs = [];
-      let skipped = 0;
-      for (let i = 0; i < n; i += 1) {
-        const st = t.list[i];
-        if (!st) { skipped += 1; bulkPairs.push({ story: null, link: links[i], include: false, sure: false, why: (i + 1) + '번 사진은 올리지 못해서 건너뛰었어요' }); continue; }
-        pairs.push({ id: st.id, link: links[i].url });
-        before.push({ id: st.id, link: st.link || null });
-        bulkPairs.push({ story: st, link: links[i], include: true, sure: true, why: '' });
-      }
-      const d = await saveLinks(pairs);
-      lastOrdered = before;
-      savedText = text;
-      savedCount = d.saved;
-      if (t.mode === 'batch') {
-        await api('/api/admin/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: batch.slots, total: batch.total, done: true }) }).catch(() => {});
-      }
-      let msg = (t.mode === 'batch' ? '방금 올린 사진에 번호대로 ' : '올린 순서대로 ') + d.saved + '개 넣었어요. 아래에서 맞게 들어갔는지 확인하세요.';
-      if (skipped) msg += ' 올리지 못한 사진 ' + skipped + '장의 링크는 건너뛰었어요.';
-      if (links.length > t.list.length) msg += ' 뒤쪽 링크 ' + (links.length - t.list.length) + '개는 넣을 사진이 없어서 넣지 않았어요.';
-      if (links.length < t.list.length) msg += ' 뒤쪽 사진 ' + (t.list.length - links.length) + '장은 링크가 없어요.';
-      renderBulk(msg);
-      $('bulkUndo').querySelector('span').textContent = pairs.length + '개 취소';
-      $('bulkUndo').hidden = false;
-      await reload();
-    } catch (err) {
-      renderBulk(err.message);
-    }
-    $('bulkOrder').disabled = false;
-  });
-  $('bulkUndo').addEventListener('click', async () => {
-    if (!lastOrdered.length) return;
-    $('bulkUndo').disabled = true;
-    try {
-      await saveLinks(lastOrdered);
-      savedText = '';
-      if (batch) await api('/api/admin/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: batch.slots, total: batch.total, done: false }) }).catch(() => {});
-      renderBulk('방금 넣은 링크 ' + lastOrdered.length + '개를 취소했어요. 그 사진들은 넣기 전 상태로 돌아갔어요.');
-      bulkPairs = [];
-      $('bulkList').hidden = true;
-      lastOrdered = [];
-      $('bulkUndo').hidden = true;
-      await reload();
-    } catch (err) {
-      say(err.message);
-    }
-    $('bulkUndo').disabled = false;
-  });
 
   function update(s, patch) {
     return api('/api/admin/stories/' + encodeURIComponent(s.id), {
@@ -1432,7 +1288,7 @@
     // the strip keeps its height when empty, so the photos never jump under a moving finger
     if (!order.length) $('pickStrip').innerHTML = '<span class="ps-empty">누른 순서대로 여기에 쌓여요</span>';
     $('pickGo').disabled = !order.length;
-    $('pickGo').querySelector('span').textContent = order.length ? order.length + '장 올리기' : '올리기';
+    $('pickGo').querySelector('span').textContent = order.length ? order.length + '장 다음' : '다음';
     $('pickAll').querySelector('span').textContent = order.length === picked.length ? '모두 해제' : '고른 순서로 모두 선택';
   }
   function toggle(i) {
@@ -1611,58 +1467,10 @@
   $('pickGo').addEventListener('click', () => {
     const files = order.map((i) => picked[i].file);
     closePicker();
-    uploadInOrder(files);
+    openRev(files);
   });
 
-  async function uploadInOrder(files) {
-    const btn = $('upload');
-    btn.disabled = true;
-    const lines = [];
-    const slots = [];
-    let made = 0;
-    let dup = 0;
-    const saveBatch = () => api('/api/admin/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slots: slots, total: files.length, done: false }),
-    }).then((d) => { batch = d.batch; }).catch(() => {});
-    // one by one, in number order: the server keeps the order it receives them in
-    for (let i = 0; i < files.length; i += 1) {
-      slots[i] = null;
-      uploading = { at: i + 1, total: files.length };
-      drawLinkCount();
-      $('uploadMsg').textContent = (i + 1) + ' / ' + files.length + ' 올리는 중이에요. 자동 분류까지 몇 초씩 걸려요.';
-      const label = (i + 1) + '번';
-      const fd = new FormData();
-      fd.append('file', await shrink(files[i]), files[i].name.replace(/\.[^.]+$/, '') + '.jpg');
-      fd.append('takenAt', new Date().toISOString());
-      try {
-        const body = fd.get('file');
-        if (body && body.size > 4.3 * 1024 * 1024) {
-          lines.push(label + ': 이 브라우저에서 사진을 줄이지 못했어요. 아이폰 Safari에서 올려주세요.');
-          continue;
-        }
-        const d = await api('/api/ingest', { method: 'POST', body: fd });
-        const r = d.results[0];
-        if (!r.error && r.id) slots[i] = r.id;
-        if (r.error) lines.push(label + ': ' + r.error);
-        else if (r.result === 'duplicate') { dup += 1; lines.push(label + ': 이미 올라와 있던 사진이에요 (자리는 그대로 지켜요)'); }
-        else made += 1;
-        if (!r.error && r.result !== 'duplicate') lines.push(label + ': ' + LABEL[r.category] + (r.sure ? '' : ' (확인 필요)') + (r.itemName ? ' · ' + r.itemName : ''));
-      } catch (err) {
-        lines.push(label + ': ' + err.message);
-      }
-      await saveBatch();
-    }
-    uploading = null;
-    const failed = files.length - made - dup;
-    $('uploadMsg').textContent = files.length + '장 중 ' + made + '장 저장' + (dup ? ' · 이미 있던 사진 ' + dup + '장' : '') + (failed ? ' · 실패 ' + failed + '장' : '') +
-      '\n이제 아래에 링크 ' + files.length + '개를 같은 순서로 붙여넣으면 번호대로 들어가요.' + (failed ? '\n실패한 번호의 링크는 건너뛰어요.' : '') + '\n\n' + lines.join('\n');
-    btn.disabled = false;
-    reload().catch((err) => say(err.message));
-  }
-
-  // ---- 수정본 섞어 올리기 ----
+  // ---- 사진 올리기 (new stories and edited versions together) ----
   // Photos that may be new stories or edited versions of stories already here. The AI reads each one and
   // sorts it: 수정본 (the old story keeps everything and gets the new picture and price), 새 스토리 (uploaded
   // as usual), or 건너뛰기 (already here). The owner fixes any row, then 확인 does it all.
@@ -1670,11 +1478,6 @@
   let revRun = 0;
   let revPhase = 'read'; // read | ready | busy | done
   const REV_KIND = { rev: '수정본 · 예전 스토리에 사진만 바꿔요', new: '새 스토리 · 새로 올려요', skip: '건너뛰기 · 이미 있는 사진이에요' };
-  $('revBtn').addEventListener('click', () => { $('revFiles').value = ''; $('revFiles').click(); });
-  $('revFiles').addEventListener('change', () => {
-    const files = Array.prototype.slice.call($('revFiles').files || []);
-    if (files.length) openRev(files);
-  });
   function closeRev() {
     revRun += 1;
     revItems.forEach((it) => URL.revokeObjectURL(it.url));
@@ -1735,7 +1538,7 @@
     const read = revItems.filter((it) => it.guess || it.error).length;
     const open = revItems.filter((it) => !it.choice).length;
     const c = (k) => revItems.filter((it) => it.choice === k).length;
-    $('revTitle').textContent = revPhase === 'links' ? '링크 넣기 (' + revItems.length + '장)' : revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '수정본 섞어 올리기';
+    $('revTitle').textContent = revPhase === 'links' ? '링크 넣기 (' + revItems.length + '장)' : revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '사진 올리기';
     const go = $('revGo');
     // 확인 stays tappable while a row still needs a choice: the tap brings that row into view
     go.disabled = revPhase === 'read' || revPhase === 'busy';
@@ -1750,7 +1553,7 @@
     } else if (revPhase === 'read') msg = 'AI가 사진마다 예전 스토리와 비교하고 있어요. 한 장에 10~20초쯤 걸려요. 화면을 닫지 마세요.';
     else if (revPhase === 'ready') msg = open ? '주황색 테두리 카드 ' + open + '장에서 수정본 / 새 스토리 / 건너뛰기 중 하나를 눌러 주세요. 하얀 버튼(✓)은 이미 골라진 거예요.' : '바꾸기 ' + c('rev') + ' · 새로 올리기 ' + c('new') + ' · 건너뛰기 ' + c('skip') + '. 맞으면 확인을 누르세요.';
     else if (revPhase === 'busy') msg = '처리하는 중이에요.';
-    else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장도 올렸어요.' + (revItems.some((it) => it.choice === 'new' && !it.link) ? ' 링크 없이 올린 건 등록 화면에서 평소처럼 링크를 넣어 주세요.' : '') : '');
+    else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장도 올렸어요.' + (revItems.some((it) => it.choice === 'new' && !it.link) ? ' 링크 없이 올린 건 \'링크 없음\' 탭에서 넣어 주세요.' : '') : '');
     $('revMsg').textContent = msg;
     if (revPhase === 'links') {
       const keep = $('revLinks') ? $('revLinks').value : '';
@@ -1775,7 +1578,7 @@
       else if (it.done === 'undone') foot = '<div class="rv-done"><span>원래 사진으로 돌렸어요</span></div>';
       else if (it.done === 'failed') foot = '<div class="rv-done"><span>' + esc(it.error) + '</span></div>';
       else if (it.done === 'queued') foot = '<div class="rv-done"><span>새 스토리로 올리는 중이에요</span></div>';
-      else if (it.done === 'added') foot = '<div class="rv-done"><span>새 스토리로 올리고 링크도 붙였어요</span></div>';
+      else if (it.done === 'added') foot = '<div class="rv-done"><span>' + (it.link ? '새 스토리로 올리고 링크도 붙였어요' : '새 스토리로 올렸어요. 링크는 상세 페이지에서 넣어 주세요') + '</span></div>';
       else if (revPhase !== 'done' && (g || it.error)) {
         const opts = [];
         if (old) opts.push(['rev', '수정본으로 바꾸기']);
@@ -1850,6 +1653,7 @@
         const fd = new FormData();
         fd.append('file', it.small, 'photo.jpg');
         if (it.guess.priceText) fd.append('priceText', it.guess.priceText);
+        if (it.guess.read) fd.append('read', JSON.stringify(it.guess.read));
         const d = await api('/api/admin/stories/' + encodeURIComponent(s.id) + '/image', { method: 'POST', body: fd });
         Object.assign(s, d.story);
         it.done = 'replaced';
@@ -1867,26 +1671,31 @@
     render();
     drawRev();
     if (ok) say(ok + '개 스토리의 사진을 바꿨어요');
-    // new stories with a link: uploaded here and given their link right away; without one, the usual upload
-    const bare = fresh.filter((it) => !it.link);
-    for (const it of fresh.filter((x) => x.link)) {
+    // new stories go up one at a time in the picked order (the server keeps the order it receives them in),
+    // with the AI reading already done during 판정, and get their link right away when one was given
+    const slots = [];
+    for (const it of fresh) {
       try {
         const fd = new FormData();
         fd.append('file', it.small || await shrink(it.file), 'photo.jpg');
         fd.append('takenAt', new Date().toISOString());
+        if (it.guess && it.guess.read) fd.append('read', JSON.stringify(it.guess.read));
         const d = await api('/api/ingest', { method: 'POST', body: fd });
         const r = d.results[0];
         if (r.error) throw new Error(r.error);
-        await api('/api/admin/stories/' + encodeURIComponent(r.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: it.link }) });
+        slots.push(r.id);
+        if (it.link) await api('/api/admin/stories/' + encodeURIComponent(r.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: it.link }) });
         it.done = 'added';
       } catch (err) {
+        slots.push(null);
         it.done = 'failed';
         it.error = '새로 올리지 못했어요. ' + err.message;
       }
       drawRev();
     }
-    if (bare.length) uploadInOrder(bare.map((it) => it.file));
-    else reload().catch((err) => say(err.message));
+    // remembered as one upload set, so '링크가 밀렸을 때 한 번에 고치기' covers exactly these
+    if (slots.length) await api('/api/admin/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: slots, total: slots.length, done: true }) }).catch(() => {});
+    reload().catch((err) => say(err.message));
   });
 
   // Older stories have no saved sticker position: ask a few at a time until none are left.

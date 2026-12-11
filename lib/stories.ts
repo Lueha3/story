@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import sharp from "sharp";
-import { classifyStory, type ImageType } from "./classify";
+import { classifyStory, type Classification, type ImageType } from "./classify";
 import { getStore } from "./store";
 import type { Store } from "./store";
 import type { LinkBox, QueuedLink, Story } from "./types";
@@ -66,7 +66,8 @@ export async function normalizeImage(input: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-export async function ingestStory(original: Buffer, originalType: ImageType, takenAt: Date | null): Promise<IngestResult> {
+/** known: what the AI already read from this photo (the admin's 사진 올리기 judges first), so it is not read twice. */
+export async function ingestStory(original: Buffer, originalType: ImageType, takenAt: Date | null, known?: Classification | null): Promise<IngestResult> {
   const store = await step("데이터베이스 연결", () => getStore());
   // The hash is taken from the file as sent, so the shortcut resending the same photo is recognised.
   const hash = createHash("sha256").update(original).digest("hex");
@@ -119,7 +120,7 @@ export async function ingestStory(original: Buffer, originalType: ImageType, tak
 
   await attachWaitingLink(story);
 
-  const c = await classifyStory(image, type);
+  const c = known && known.ok ? known : await classifyStory(image, type);
   let cleanUrl: string | undefined;
   if (c.linkBox) cleanUrl = await swapForErased(store, id, imageUrl, image, c.linkBox);
   const updated = await store.updateStory(id, {
@@ -307,7 +308,7 @@ async function swapForErased(store: Store, id: string, oldUrl: string, image: Bu
  * the link, the category, the name, the marks, the visit counts. The link sticker in the new picture is
  * painted out as on upload; reading the picture again never changes the saved name or category.
  */
-export async function replaceImage(id: string, original: Buffer, originalType: ImageType, priceText?: string): Promise<Story> {
+export async function replaceImage(id: string, original: Buffer, originalType: ImageType, priceText?: string, known?: Classification | null): Promise<Story> {
   const store = await getStore();
   const story = await store.getStory(id);
   if (!story) throw new Error("스토리를 찾지 못했어요.");
@@ -327,7 +328,7 @@ export async function replaceImage(id: string, original: Buffer, originalType: I
   let imageUrl = await store.putImage(id + "-" + hash.slice(0, 12) + "." + EXT[type], image, type);
   let linkBox: LinkBox | null = null;
   try {
-    const c = await classifyStory(image, type);
+    const c = known && known.ok ? known : await classifyStory(image, type);
     if (c.ok && c.linkBox) {
       linkBox = c.linkBox;
       imageUrl = (await swapForErased(store, id, imageUrl, image, c.linkBox)) ?? imageUrl;

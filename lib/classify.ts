@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { TERM_RULES, categoryFromName, unifyTerms } from "./terms";
-import { CATEGORIES, type Category, type LinkBox } from "./types";
+import { CATEGORIES, isCategory, type Category, type LinkBox } from "./types";
 
 export interface Classification {
   category: Category;
@@ -133,3 +133,37 @@ export async function classifyStory(image: Buffer, mediaType: ImageType): Promis
     return { ...UNSORTED, reason: "자동 분류 중 오류가 났어요. 직접 골라주세요." };
   }
 }
+
+// "read": what the AI already read from the photo (admin's 사진 올리기), checked field by field.
+export function knownRead(v: FormDataEntryValue | null): Classification | null {
+  if (typeof v !== "string") return null;
+  try {
+    const r = JSON.parse(v) as Record<string, unknown>;
+    if (!r || r.ok !== true || !isCategory(r.category)) return null;
+    const str = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
+    const b = r.linkBox as Record<string, unknown> | null;
+    const box = b && ["x", "y", "w", "h"].every((k) => typeof b[k] === "number" && (b[k] as number) >= 0 && (b[k] as number) <= 1)
+      ? { x: b.x as number, y: b.y as number, w: b.w as number, h: b.h as number }
+      : null;
+    return {
+      category: r.category,
+      itemName: str(r.itemName, 80),
+      priceText: str(r.priceText, 80),
+      sure: Boolean(r.sure),
+      altCategory: (CATEGORIES as readonly string[]).includes(r.altCategory as string) ? (r.altCategory as Classification["altCategory"]) : null,
+      reason: str(r.reason, 300),
+      linkBox: box,
+      ok: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+// Large photos are shrunk on the server before saving. (Vercel itself refuses a request over about 4.5MB,
+// so the admin page shrinks pictures before sending and the phone shortcut resizes them first.)
+const MAX_BYTES = 25 * 1024 * 1024;
+
