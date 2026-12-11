@@ -1723,12 +1723,14 @@
     const c = (k) => revItems.filter((it) => it.choice === k).length;
     $('revTitle').textContent = revPhase === 'read' ? '사진 읽는 중 ' + read + ' / ' + revItems.length : revPhase === 'done' ? '끝났어요' : '수정본 섞어 올리기';
     const go = $('revGo');
-    go.disabled = revPhase !== 'ready' || open > 0 || !(c('rev') + c('new'));
+    // 확인 stays tappable while a row still needs a choice: the tap brings that row into view
+    go.disabled = revPhase !== 'ready' && revPhase !== 'done';
+    go.classList.toggle('is-wait', revPhase === 'ready' && open > 0);
     go.querySelector('span').textContent = revPhase === 'done' ? '완료' : '확인';
     if (revPhase === 'done') go.disabled = false;
     let msg = '';
     if (revPhase === 'read') msg = 'AI가 사진마다 예전 스토리와 비교하고 있어요. 한 장에 10~20초쯤 걸려요. 화면을 닫지 마세요.';
-    else if (revPhase === 'ready') msg = open ? '주황색 \'확인 필요\' ' + open + '장을 먼저 골라 주세요.' : '바꾸기 ' + c('rev') + ' · 새로 올리기 ' + c('new') + ' · 건너뛰기 ' + c('skip') + '. 맞으면 확인을 누르세요.';
+    else if (revPhase === 'ready') msg = open ? '주황색 테두리 카드 ' + open + '장에서 수정본 / 새 스토리 / 건너뛰기 중 하나를 눌러 주세요. 하얀 버튼(✓)은 이미 골라진 거예요.' : '바꾸기 ' + c('rev') + ' · 새로 올리기 ' + c('new') + ' · 건너뛰기 ' + c('skip') + '. 맞으면 확인을 누르세요.';
     else if (revPhase === 'busy') msg = '처리하는 중이에요.';
     else msg = '바꾼 스토리는 \'되돌리기\'로 원래 사진으로 돌릴 수 있어요.' + (c('new') ? '\n새 스토리 ' + c('new') + '장은 등록 화면에서 올라가고 있어요. 링크는 평소처럼 올린 순서대로 넣으면 돼요.' : '');
     $('revMsg').textContent = msg;
@@ -1751,9 +1753,9 @@
         const opts = [];
         if (old) opts.push(['rev', '수정본으로 바꾸기']);
         opts.push(['new', '새 스토리'], ['skip', '건너뛰기']);
-        foot = '<div class="rv-b">' + opts.map((o) => '<button type="button" data-rv="' + i + '" data-k="' + o[0] + '" aria-pressed="' + (it.choice === o[0]) + '"' + (revPhase === 'busy' ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+        foot = '<div class="rv-b">' + opts.map((o) => '<button type="button" data-rv="' + i + '" data-k="' + o[0] + '" aria-pressed="' + (it.choice === o[0]) + '"' + (revPhase === 'busy' ? ' disabled' : '') + '>' + (it.choice === o[0] ? '✓ ' : '') + o[1] + '</button>').join('') + '</div>';
       }
-      return '<div class="rv' + (it.choice === 'skip' ? ' is-skip' : '') + '"><div class="rv-pair">' + revPic(old && old.imageUrl, '예전') + '<span class="rv-ar">→</span>' + revPic(it.url, '고른 사진') + '</div>' +
+      return '<div class="rv' + (it.choice === 'skip' ? ' is-skip' : '') + (!it.choice && (g || it.error) ? ' is-open' : '') + '" data-ri="' + i + '"><div class="rv-pair">' + revPic(old && old.imageUrl, '예전') + '<span class="rv-ar">→</span>' + revPic(it.url, '고른 사진') + '</div>' +
         '<div class="rv-n">' + esc(name) + '</div>' + head + foot + '</div>';
     }).join('');
   }
@@ -1786,6 +1788,14 @@
   });
   $('revGo').addEventListener('click', async () => {
     if (revPhase === 'done') { closeRev(); return; }
+    const first = revItems.findIndex((it) => !it.choice);
+    if (first >= 0) {
+      const card = $('revList').querySelector('[data-ri="' + first + '"]');
+      if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+      say('주황색 테두리 카드에서 하나를 골라 주세요');
+      return;
+    }
+    if (!revItems.some((it) => it.choice === 'rev' || it.choice === 'new')) { closeRev(); return; }
     revPhase = 'busy';
     drawRev();
     let ok = 0;
