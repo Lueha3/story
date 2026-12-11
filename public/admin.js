@@ -1767,12 +1767,23 @@
       $('sparkX').innerHTML = '<span>' + md(d.days[0].day) + '</span><span>최대 ' + fmt(max) + '명</span><span>오늘</span>';
       $('sources').innerHTML = bars(d.sources, SRC);
       $('devices').innerHTML = bars(d.devices, DEV);
+      // A deleted story leaves only its id behind. The id starts with the moment it was uploaded, so the
+      // stories uploaded within a few minutes of it (the same upload) are the best clue to what it was.
+      const goneHint = (id) => {
+        const t = parseInt(String(id).slice(0, -8), 36);
+        if (!t || t < Date.parse('2024-01-01') || t > Date.now()) return '';
+        const near = stories.filter((o) => Math.abs(Date.parse(o.createdAt) - t) < 10 * 60 * 1000)
+          .sort((a, b) => Math.abs(Date.parse(a.createdAt) - t) - Math.abs(Date.parse(b.createdAt) - t)).slice(0, 4);
+        return '<small class="gone">' + when(new Date(t).toISOString()) + '에 올렸던 스토리' +
+          (near.length ? ' · 같이 올린 것: ' + near.map((o) => esc(o.itemName || '이름 없음')).join(', ') : '') + '</small>';
+      };
       const byId = {};
       stories.forEach((s) => { byId[s.id] = s; });
       $('top').innerHTML = d.top.length ? d.top.map((x, i) => {
         const s = byId[x.storyId];
         return '<li><span class="tn">' + (i + 1) + '</span>' + (s ? '<img src="' + esc(s.imageUrl) + '" alt="" loading="lazy">' : '<img alt="">') +
-          '<span class="tt"><b>' + esc(s ? (s.itemName || '이름 없음') : '지운 스토리') + '</b><span>클릭 ' + fmt(x.clicks) + ' · 조회 ' + fmt(x.views) + ' · 클릭률 ' + rate(x.clicks, x.views) + '</span></span></li>';
+          '<span class="tt"><b>' + esc(s ? (s.itemName || '이름 없음') : '지운 스토리') + '</b><span>클릭 ' + fmt(x.clicks) + ' · 조회 ' + fmt(x.views) + ' · 클릭률 ' + rate(x.clicks, x.views) + '</span>' +
+          (s ? '' : goneHint(x.storyId)) + '</span></li>';
       }).join('') : '<p class="empty-s">아직 기록이 없어요.</p>';
       // hours of the day
       const hmax = Math.max(1, ...d.hours);
