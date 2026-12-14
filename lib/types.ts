@@ -86,6 +86,12 @@ export function shownCategory(s: { category: Category; itemName: string; checked
   return categoryFromName(unifyTerms(s.itemName)) ?? s.category;
 }
 
+/** Older unsure stories whose name a fixed rule now settles (드로즈 → 기타) stop showing "확인 필요". */
+export function settledByName(s: { itemName: string; checked: boolean; status: StoryStatus }): Partial<Pick<Story, "sure" | "altCategory">> {
+  if (s.checked || s.status === "failed" || !categoryFromName(unifyTerms(s.itemName))) return {};
+  return { sure: true, altCategory: null };
+}
+
 export function toPublic(s: Story): PublicStory {
   return {
     id: s.id,

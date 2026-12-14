@@ -38,7 +38,7 @@ Categories, in this order:
 - outer: 아우터 (jackets, coats, parkas, padding, windbreakers, blazers)
 - shoes: 신발 (sneakers, loafers, boots, derby shoes, sandals)
 - acc: ACC (bags, caps and hats, belts, socks, jewelry such as bracelets, rings and necklaces, glasses, watches)
-- etc: 기타 (grooming, skincare, perfume, other goods, and any story without a product such as notices)
+- etc: 기타 (underwear, grooming, skincare, perfume, other goods, and any story without a product such as notices)
 
 The product is the one the caption and the price box are about. A model in the photo often wears a whole
 outfit (a jacket over pants, say): sort by the product the caption names, not by the most visible garment.
@@ -46,6 +46,7 @@ outfit (a jacket over pants, say): sort by the product the caption names, not by
 Fixed rules from the owner:
 - Hood zip-ups, cardigans, shirt jackets and vests are always outer.
 - Bags, hats, belts, socks and jewelry are always acc.
+- Underwear (드로즈, 팬티, 트렁크, 브라, 런닝 and other 속옷) is always etc, never bottom or top.
 - Grooming products, perfume and stories without a product are always etc.
 
 Fill the fields like this:
@@ -117,12 +118,13 @@ export async function classifyStory(image: Buffer, mediaType: ImageType): Promis
     const r = response.parsed_output;
     const named = categoryFromName(unifyTerms(r.item_name));
     const category: Category = !r.is_product ? "etc" : named ?? r.category;
-    const alt = !r.confident && r.alternative_category && r.alternative_category !== category ? r.alternative_category : null;
+    // a name the fixed rules settle (드로즈 → 기타) is never left as 확인 필요
+    const alt = !named && !r.confident && r.alternative_category && r.alternative_category !== category ? r.alternative_category : null;
     return {
       category,
       itemName: unifyTerms(r.item_name),
       priceText: r.price_text.trim(),
-      sure: r.confident || !alt,
+      sure: Boolean(named) || r.confident || !alt,
       altCategory: alt,
       reason: r.reason.trim(),
       linkBox: toBox(r.link_sticker),

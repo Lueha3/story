@@ -2,7 +2,7 @@ import { isOwner, unauthorized } from "@/lib/auth";
 import { getStore } from "@/lib/store";
 import { hideDue } from "@/lib/stories";
 import { unifyTerms } from "@/lib/terms";
-import { byNewest, orderTime, shownCategory } from "@/lib/types";
+import { byNewest, orderTime, settledByName, shownCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   }
   // the time shown is the one the list is ordered by
   // and names use one spelling per term (older stories included)
-  const stories = all.sort(byNewest).map((s) => ({ ...s, category: shownCategory(s), itemName: unifyTerms(s.itemName), takenAt: new Date(orderTime(s)).toISOString() }));
+  const stories = all.sort(byNewest).map((s) => ({ ...s, ...settledByName(s), category: shownCategory(s), itemName: unifyTerms(s.itemName), takenAt: new Date(orderTime(s)).toISOString() }));
   let batch = null;
   try {
     const raw = await (await getStore()).getSetting("batch");
